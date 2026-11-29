@@ -35,7 +35,7 @@ var MENUS = [
 // take it down.
 var SPECIAL_EVENTS_FOLDER_ID = 'PASTE_SPECIAL_EVENTS_FOLDER_ID';
 var EVENTS_DIR = 'public/events';
-var MAX_SPECIAL_EVENTS = 3;
+var MAX_SPECIAL_EVENTS = 6;
 
 // Only these Google accounts may use this tool. This only takes effect once
 // the deployment's "Execute as" is set to "User accessing the web app" —
@@ -275,9 +275,17 @@ function publishMenus() {
 // Special Events
 // ---------------------------------------------------------------------------
 
-// Optional seating times per event, stored as sorted 24-hour "HH:MM" strings.
-var MAX_SEATINGS = 12;
+// Optional times per event, stored as sorted 24-hour "HH:MM" strings. For a
+// dinner they're seatings; for a takeout event, pickup times. (They keep the
+// name `seatings` in events.json so existing events read exactly as before.)
+// Page.html enforces the same limits, so the chef hears about them there.
+var MAX_SEATINGS = 40;
 var SEATING_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// Optional menu items for a takeout event, which guests choose quantities of.
+var MAX_MENU_ITEMS = 30;
+var MAX_ITEM_NAME_LENGTH = 80;
+var MAX_PRICE = 9999.99;
 
 /**
  * Cleans seating times sent from the page: anything that isn't a real time is
@@ -299,15 +307,46 @@ function cleanSeatings(raw) {
 }
 
 /**
- * One entry in events.json. `seatings` is only written when there are some,
- * so an event without them serializes exactly as it did before seatings
- * existed — which keeps publishSpecialEvents() from committing a change that
- * isn't one.
+ * Cleans takeout menu items sent from the page: each needs a name, a name only
+ * counts once (the order form uses it as the field name, so two the same would
+ * collide in the email), and a price is kept only if it's a sensible amount —
+ * otherwise the item is listed without one.
+ */
+function cleanMenu(raw) {
+  if (!Array.isArray(raw)) return [];
+  var seen = {};
+  var items = [];
+  raw.forEach(function (item) {
+    if (!item || typeof item !== 'object') return;
+    var name = String(item.name || '').replace(/\s+/g, ' ').trim().slice(0, MAX_ITEM_NAME_LENGTH);
+    var key = name.toLowerCase();
+    if (!name || seen[key]) return;
+    seen[key] = true;
+    var clean = { name: name };
+    if (typeof item.price === 'number' && isFinite(item.price) && item.price >= 0 && item.price <= MAX_PRICE) {
+      clean.price = Math.round(item.price * 100) / 100;
+    }
+    items.push(clean);
+  });
+  return items.slice(0, MAX_MENU_ITEMS);
+}
+
+/**
+ * One entry in events.json. `seatings`, `takeout` and `menu` are only written
+ * when they're used, so a plain dinner serializes exactly as it did before
+ * they existed — which keeps publishSpecialEvents() from committing a change
+ * that isn't one.
  */
 function publishedEvent(entry, target) {
   var event = { fileId: entry.fileId, name: entry.name, date: entry.date, file: '/events/' + target };
   if (entry.seatings.length) {
     event.seatings = entry.seatings;
+  }
+  if (entry.takeout) {
+    event.takeout = true;
+    if (entry.menu.length) {
+      event.menu = entry.menu;
+    }
   }
   return event;
 }
@@ -338,14 +377,16 @@ function getSpecialEventStatus() {
       lastModified: Utilities.formatDate(file.getLastUpdated(), Session.getScriptTimeZone(), 'd MMM yyyy'),
       name: existing ? existing.name : '',
       date: existing ? existing.date : '',
-      seatings: existing ? cleanSeatings(existing.seatings) : []
+      seatings: existing ? cleanSeatings(existing.seatings) : [],
+      takeout: existing ? existing.takeout === true : false,
+      menu: existing ? cleanMenu(existing.menu) : []
     };
   });
 }
 
 /**
- * Publishes the given events (each {fileId, name, date, seatings}, in the order shown
- * on the page) to fixed paths event-1.pdf, event-2.pdf, etc., and rewrites
+ * Publishes the given events (each {fileId, name, date, seatings, takeout, menu})
+ * in date order to fixed paths event-1.pdf, event-2.pdf, etc., and rewrites
  * events.json to match. A slot that fails to publish is left out of
  * events.json rather than recorded with the wrong file, so the site never
  * shows a name/date next to the wrong flyer (or a broken link).
@@ -382,13 +423,18 @@ function publishSpecialEvents(entries) {
     .filter(function (entry) { return allowedFileIds[entry.fileId]; })
     .filter(function (entry) { return DATE_PATTERN.test(entry.date); })
     .map(function (entry) {
+      var takeout = entry.takeout === true;
       return {
         fileId: entry.fileId,
         name: String(entry.name || '').slice(0, MAX_NAME_LENGTH),
         date: entry.date,
-        seatings: cleanSeatings(entry.seatings)
+        seatings: cleanSeatings(entry.seatings),
+        takeout: takeout,
+        menu: takeout ? cleanMenu(entry.menu) : []
       };
     })
+    // Date order, so the website lists events soonest first.
+    .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })
     .slice(0, MAX_SPECIAL_EVENTS);
 
   var results = [];
