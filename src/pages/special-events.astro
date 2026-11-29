@@ -11,7 +11,9 @@ const eventsFile = path.join(process.cwd(), 'public/events/events.json');
 let events = [];
 if (fs.existsSync(eventsFile)) {
 	try {
-		events = JSON.parse(fs.readFileSync(eventsFile, 'utf-8'));
+		// Soonest first, whatever order the file happens to be in.
+		events = JSON.parse(fs.readFileSync(eventsFile, 'utf-8'))
+			.sort((a, b) => String(a.date).localeCompare(String(b.date)));
 	} catch {
 		events = [];
 	}
@@ -27,15 +29,24 @@ function formatDate(dateStr) {
 	});
 }
 
-// Optional seating times, set per event on the chef's publish page and stored
-// as 24-hour "HH:MM". Events without any book as a single choice, as before;
-// events with some list each seating as its own choice in the dropdown, so a
-// guest can't book one without picking a time.
-const SEATING_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** "Thu, Dec 24" — short enough to sit beside a time in a dropdown on a phone. */
+function shortDate(dateStr) {
+	const [year, month, day] = dateStr.split('-').map(Number);
+	return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+		weekday: 'short',
+		month: 'short',
+		day: 'numeric',
+	});
+}
 
-function seatingsOf(event) {
+// Optional times, set per event on the chef's publish page and stored as
+// 24-hour "HH:MM". For a dinner they're seatings; for takeout, pickup times.
+// Each time is its own choice in the dropdown, so nobody can book without one.
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function timesOf(event) {
 	if (!Array.isArray(event.seatings)) return [];
-	return [...new Set(event.seatings.filter((t) => SEATING_PATTERN.test(t)))].sort();
+	return [...new Set(event.seatings.filter((t) => TIME_PATTERN.test(t)))].sort();
 }
 
 function formatTime(hhmm) {
@@ -48,6 +59,94 @@ function listTimes(times) {
 	const labels = times.map(formatTime);
 	return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}` : labels[0];
 }
+
+/** Short lists are spelled out; a long run of pickup times reads as a range. */
+function describeTimes(event) {
+	const times = timesOf(event);
+	if (times.length === 0) return '';
+	if (isTakeout(event)) {
+		return times.length <= 3
+			? `Pickup at ${listTimes(times)}`
+			: `Pickup between ${formatTime(times[0])} and ${formatTime(times.at(-1))}`;
+	}
+	return `${times.length === 1 ? 'Seating at ' : 'Seatings at '}${listTimes(times)}`;
+}
+
+// Takeout events are ordered rather than reserved: the chef ticks "Takeout" on
+// the publish page and can list the menu items guests choose quantities of.
+function isTakeout(event) {
+	return event.takeout === true;
+}
+
+function menuOf(event) {
+	if (!Array.isArray(event.menu)) return [];
+	return event.menu.filter((item) => item && typeof item.name === 'string' && item.name.trim());
+}
+
+const formatPrice = (price) =>
+	typeof price === 'number' && price >= 0 ? `$${Number.isInteger(price) ? price : price.toFixed(2)}` : '';
+
+// Takeout events that share a menu (Christmas Eve and Christmas Day, say) share
+// one set of quantity boxes; a takeout with a different menu gets its own.
+const menuGroups = [];
+const menuGroupOf = new Map();
+for (const event of events.filter(isTakeout)) {
+	const key = JSON.stringify(menuOf(event));
+	let index = menuGroups.findIndex((group) => group.key === key);
+	if (index === -1) {
+		index = menuGroups.length;
+		menuGroups.push({ key, items: menuOf(event) });
+	}
+	menuGroupOf.set(event, index);
+}
+
+const hasDinners = events.some((e) => !isTakeout(e));
+const hasTakeout = menuGroups.length > 0;
+
+// The form has one section per kind of booking: the dinner section (party size)
+// and one section per takeout menu. Each event with times also gets its own
+// time dropdown. Only the parts matching the chosen event are enabled — a
+// disabled part isn't validated or sent — so each email carries exactly one
+// subject line, one time, and only the fields that apply.
+//
+// With a single event there's nothing to choose between: it's preselected and
+// every part it needs is simply on, so the form works even without JavaScript.
+const sectionCount = (hasDinners ? 1 : 0) + menuGroups.length;
+const onlyEvent = events.length === 1;
+const switches = !onlyEvent && (sectionCount > 1 || events.some((e) => timesOf(e).length > 0));
+
+// The dropdown shows just the event's name, adding the date only when two
+// events share a name and would otherwise look identical.
+const nameCount = events.reduce((counts, e) => counts.set(e.name, (counts.get(e.name) || 0) + 1), new Map());
+const eventChoiceLabel = (event) =>
+	nameCount.get(event.name) > 1 ? `${event.name} — ${shortDate(event.date)}` : event.name;
+
+const COPY = {
+	dinner: {
+		button: 'Send Reservation Request',
+		note: "This is a request, not a confirmed booking. We'll follow up by email to confirm your spot.",
+	},
+	takeout: {
+		button: 'Send Order Request',
+		note: "This is a request, not a confirmed order. We'll follow up by email to confirm, and payment is taken at pickup.",
+	},
+	either: {
+		button: 'Send Request',
+		note: "This is a request, not a confirmation. We'll follow up by email to confirm.",
+	},
+};
+const initialCopy = switches ? COPY.either : hasDinners ? COPY.dinner : COPY.takeout;
+
+const heading = hasDinners && hasTakeout ? 'Reserve or Order' : hasTakeout ? 'Order Takeout' : 'Reserve for a Special Event';
+const intro = hasDinners && hasTakeout
+	? "Choose an event, then fill in the details — we'll get back to you to confirm."
+	: hasTakeout
+		? "Choose a pickup time and what you'd like, and we'll confirm your order by email."
+		: "Fill out the form below and we'll get back to you to confirm your spot.";
+
+const fieldClass = 'w-full px-6 py-4 bg-white border-2 border-zinc-300 text-zinc-900 text-lg placeholder-zinc-400 rounded focus:border-orange-500 focus:outline-none transition-colors shadow-sm';
+const selectClass = 'w-full pl-6 pr-14 py-4 bg-white border-2 border-zinc-300 text-zinc-900 text-lg rounded focus:border-orange-500 focus:outline-none transition-colors shadow-sm appearance-none cursor-pointer';
+const qtyClass = 'se-qty w-20 shrink-0 px-3 py-2 bg-white border-2 border-zinc-300 text-zinc-900 text-lg text-center rounded focus:border-orange-500 focus:outline-none transition-colors';
 ---
 
 <Layout title="Special Events" description="Upcoming special dinners and events at Liv Café & Bistro in Oak Bay, Victoria BC.">
@@ -67,123 +166,276 @@ function listTimes(times) {
 				</section>
 			) : (
 				<section class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-24">
-					{events.map((event) => (
+					{events.map((event, eventIndex) => (
 						<div class="bg-zinc-50 border border-zinc-200 rounded-sm p-8 shadow-sm">
+							{isTakeout(event) && (
+								<p class="inline-block mb-3 px-3 py-1 text-xs font-bold uppercase tracking-[0.15em] text-orange-700 bg-orange-100 rounded-sm">Takeout</p>
+							)}
 							<h2 class="text-2xl font-serif text-zinc-900 mb-2">{event.name}</h2>
 							<div class="mb-6">
 								<p class="text-orange-500 font-semibold">{formatDate(event.date)}</p>
-								{seatingsOf(event).length > 0 && (
-									<p class="text-zinc-600 mt-1">
-										{seatingsOf(event).length === 1 ? 'Seating at ' : 'Seatings at '}{listTimes(seatingsOf(event))}
-									</p>
-								)}
+								{describeTimes(event) && <p class="text-zinc-600 mt-1">{describeTimes(event)}</p>}
 							</div>
-							<a href={withBase(event.file)} target="_blank" rel="noopener noreferrer" class="inline-block bg-orange-500 text-white px-6 py-3 rounded font-semibold hover:bg-orange-600 transition-colors shadow-sm">
-								View Details
-							</a>
+							<div class="flex flex-wrap gap-3">
+								<a href={withBase(event.file)} target="_blank" rel="noopener noreferrer" class="inline-block bg-orange-500 text-white px-6 py-3 rounded font-semibold hover:bg-orange-600 transition-colors shadow-sm">
+									{isTakeout(event) ? 'View Menu' : 'View Details'}
+								</a>
+								<a href="#book" data-pick-event={eventIndex} class="inline-block border-2 border-orange-500 text-orange-600 px-6 py-[10px] rounded font-semibold hover:bg-orange-500 hover:text-white transition-colors">
+									{isTakeout(event) ? 'Order Takeout' : 'Reserve a Seat'}
+								</a>
+							</div>
 						</div>
 					))}
 				</section>
 			)}
 
 			{events.length > 0 && (
-				<section class="max-w-3xl mx-auto">
-					<h2 class="text-3xl font-serif text-zinc-900 mb-4 text-center">Reserve for a Special Event</h2>
-					<p class="text-zinc-500 mb-10 text-center">
-						Fill out the form below and we'll get back to you to confirm your spot.
-					</p>
+				<section id="book" class="max-w-3xl mx-auto scroll-mt-8">
+					<h2 class="text-3xl font-serif text-zinc-900 mb-4 text-center">{heading}</h2>
+					<p class="text-zinc-500 mb-10 text-center">{intro}</p>
 
-					<form id="special_event_form" action="https://api.web3forms.com/submit" method="POST" class="space-y-6">
+					{switches && (
+						<noscript>
+							<p class="bg-orange-500 text-white font-bold p-6 rounded-sm mb-8">
+								This form needs JavaScript enabled. Please <a href="tel:2505905229" class="underline">call us at (250) 590-5229</a> or <a href="mailto:info@livcafeandbistro.com" class="underline">email us</a> instead.
+							</p>
+						</noscript>
+					)}
+
+					<form id="special_event_form" action="https://api.web3forms.com/submit" method="POST" class="space-y-8">
 						<input type="hidden" name="access_key" value="eb5bcc4e-9c39-45bf-9f72-c0aa5439dde0" />
-						<input type="hidden" name="subject" value="New Special Event Reservation Request" />
 						<input type="hidden" name="redirect" value={thankYouUrl} />
 						<input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off" class="hidden" style="display:none" aria-hidden="true" />
 
 						<div>
 							<label for="event_choice" class="block text-zinc-900 font-bold text-lg mb-3">Which Event? <span class="text-orange-500">*</span></label>
-							<select name="event" id="event_choice" required class="w-full px-6 py-4 bg-white border-2 border-zinc-300 text-zinc-900 text-lg rounded focus:border-orange-500 focus:outline-none transition-colors shadow-sm appearance-none cursor-pointer">
-								<option value="" disabled selected>Select an event</option>
-								{events.map((event) => {
-									const seatings = seatingsOf(event);
-									const eventLabel = `${event.name} (${formatDate(event.date)})`;
-									return seatings.length === 0 ? (
-										<option value={eventLabel}>{event.name} — {formatDate(event.date)}</option>
-									) : (
-										<optgroup label={`${event.name} — ${formatDate(event.date)}`}>
-											{seatings.map((time) => (
-												<option value={`${eventLabel} — ${formatTime(time)} seating`}>{event.name}, {formatTime(time)}</option>
-											))}
-										</optgroup>
-									);
-								})}
-							</select>
+							<div class="relative">
+								<select name="event" id="event_choice" required class={selectClass}>
+									{!onlyEvent && <option value="" disabled selected>Select an event</option>}
+									{events.map((event, eventIndex) => (
+										<option
+											value={`${event.name} (${formatDate(event.date)})`}
+											data-event={eventIndex}
+											data-kind={isTakeout(event) ? 'takeout' : 'dinner'}
+											data-menu={isTakeout(event) ? menuGroupOf.get(event) : undefined}
+											selected={onlyEvent}
+										>
+											{eventChoiceLabel(event)}
+										</option>
+									))}
+								</select>
+								<svg class="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+								</svg>
+							</div>
 						</div>
+
+						<!-- One time dropdown per event that has times; only the chosen event's
+						     is switched on, so exactly one time is sent. -->
+						{events.map((event, eventIndex) => {
+							const times = timesOf(event);
+							if (times.length === 0) return null;
+							const word = isTakeout(event) ? 'Pickup' : 'Seating';
+							return (
+								<fieldset class="se-time" data-event={eventIndex} hidden={switches} disabled={switches}>
+									<label for={`se_time_${eventIndex}`} class="block text-zinc-900 font-bold text-lg mb-3">{word} Time <span class="text-orange-500">*</span></label>
+									<div class="relative">
+										<select name="time" id={`se_time_${eventIndex}`} required class={selectClass}>
+											<option value="" disabled selected>Choose a {word.toLowerCase()} time</option>
+											{times.map((time) => (
+												<option value={`${formatTime(time)} ${word.toLowerCase()}`}>{formatTime(time)}</option>
+											))}
+										</select>
+										<svg class="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+										</svg>
+									</div>
+								</fieldset>
+							);
+						})}
 
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
 							<div>
 								<label for="se_name" class="block text-zinc-900 font-bold text-lg mb-3">Name <span class="text-orange-500">*</span></label>
-								<input type="text" name="name" id="se_name" placeholder="Your name" required class="w-full px-6 py-4 bg-white border-2 border-zinc-300 text-zinc-900 text-lg placeholder-zinc-400 rounded focus:border-orange-500 focus:outline-none transition-colors shadow-sm" />
+								<input type="text" name="name" id="se_name" placeholder="Your name" required class={fieldClass} />
 							</div>
-
 							<div>
 								<label for="se_phone" class="block text-zinc-900 font-bold text-lg mb-3">Phone <span class="text-orange-500">*</span></label>
-								<input type="tel" name="phone" id="se_phone" placeholder="(250) 590-5229" required class="w-full px-6 py-4 bg-white border-2 border-zinc-300 text-zinc-900 text-lg placeholder-zinc-400 rounded focus:border-orange-500 focus:outline-none transition-colors shadow-sm" />
-							</div>
-						</div>
-
-						<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-							<div>
-								<label for="se_email" class="block text-zinc-900 font-bold text-lg mb-3">Email <span class="text-orange-500">*</span></label>
-								<input type="email" name="email" id="se_email" placeholder="your@email.com" required class="w-full px-6 py-4 bg-white border-2 border-zinc-300 text-zinc-900 text-lg placeholder-zinc-400 rounded focus:border-orange-500 focus:outline-none transition-colors shadow-sm" />
-							</div>
-
-							<div>
-								<label for="se_party_size" class="block text-zinc-900 font-bold text-lg mb-3">Party Size <span class="text-orange-500">*</span></label>
-								<input type="number" name="number_of_people" id="se_party_size" placeholder="1-6" min="1" max="20" required class="w-full px-6 py-4 bg-white border-2 border-zinc-300 text-zinc-900 text-lg placeholder-zinc-400 rounded focus:border-orange-500 focus:outline-none transition-colors shadow-sm" />
-								<p id="se_party_size_msg" class="text-orange-600 text-sm font-semibold hidden mt-2">
-									For parties larger than 6, please <a href="mailto:info@livcafeandbistro.com" class="underline">email us</a> so we can best accommodate your group.
-								</p>
+								<input type="tel" name="phone" id="se_phone" placeholder="(250) 590-5229" required class={fieldClass} />
 							</div>
 						</div>
 
 						<div>
-							<label for="se_message" class="block text-zinc-900 font-bold text-lg mb-3">Anything else we should know? (Optional)</label>
-							<textarea name="message" id="se_message" placeholder="Dietary restrictions, allergies, etc." rows="3" class="w-full px-6 py-4 bg-white border-2 border-zinc-300 text-zinc-900 text-lg placeholder-zinc-400 rounded focus:border-orange-500 focus:outline-none transition-colors resize-none shadow-sm"></textarea>
+							<label for="se_email" class="block text-zinc-900 font-bold text-lg mb-3">Email <span class="text-orange-500">*</span></label>
+							<input type="email" name="email" id="se_email" placeholder="your@email.com" required class={fieldClass} />
 						</div>
 
-						<button type="submit" class="w-full bg-orange-500 text-white px-8 py-5 mt-4 rounded font-bold text-xl hover:bg-orange-600 transition-colors shadow-lg">
-							Send Reservation Request
-						</button>
-						<p class="text-center text-zinc-500 text-sm mt-4">
-							This is a request, not a confirmed booking. We'll follow up by email to confirm your spot.
-						</p>
+						<!-- Dinner section: a seated reservation. -->
+						{hasDinners && (
+							<fieldset class="se-section" data-kind="dinner" hidden={switches} disabled={switches}>
+								<input type="hidden" name="subject" value="New Special Event Reservation Request" />
+								<label for="se_party_size" class="block text-zinc-900 font-bold text-lg mb-3">Party Size <span class="text-orange-500">*</span></label>
+								<input type="number" name="number_of_people" id="se_party_size" placeholder="1-6" min="1" max="20" required class={fieldClass} />
+								<p id="se_party_size_msg" class="text-orange-600 text-sm font-semibold hidden mt-2">
+									For parties larger than 6, please <a href="mailto:info@livcafeandbistro.com" class="underline">email us</a> so we can best accommodate your group.
+								</p>
+							</fieldset>
+						)}
+
+						<!-- One section per takeout menu. Takeout events sharing a menu share one. -->
+						{menuGroups.map((group, index) => (
+							<fieldset class="se-section" data-kind="takeout" data-menu={index} hidden={switches} disabled={switches}>
+								<input type="hidden" name="subject" value="New Takeout Order Request" />
+								<input type="hidden" name="order_summary" class="se-summary" value="" />
+								<legend class="block text-zinc-900 font-bold text-lg mb-3">Your Order <span class="text-orange-500">*</span></legend>
+								{group.items.length > 0 ? (
+									<div class="border-t border-zinc-200">
+										{group.items.map((item, i) => (
+											<div class="flex items-center justify-between gap-4 py-3 border-b border-zinc-200">
+												<label for={`se_item_${index}_${i}`} class="text-zinc-800">
+													{item.name} {formatPrice(item.price) && <span class="text-zinc-500 whitespace-nowrap">{formatPrice(item.price)}</span>}
+												</label>
+												<input type="number" name={item.name} id={`se_item_${index}_${i}`} min="0" max="50" step="1" value="0" inputmode="numeric" data-label={item.name} class={qtyClass} />
+											</div>
+										))}
+									</div>
+								) : (
+									<textarea name="order" rows="4" required placeholder="What would you like, and how many of each?" class={`${fieldClass} resize-none`}></textarea>
+								)}
+							</fieldset>
+						))}
+
+						{switches && (
+							<p id="se_choose_hint" class="text-zinc-500 italic">Choose an event above to see the rest of the form.</p>
+						)}
+
+						<div>
+							<label for="se_message" class="block text-zinc-900 font-bold text-lg mb-3">Anything else we should know? (Optional)</label>
+							<textarea name="message" id="se_message" placeholder="Dietary restrictions, allergies, etc." rows="3" class={`${fieldClass} resize-none`}></textarea>
+						</div>
+
+						<p id="se_error" class="hidden text-orange-600 font-bold" role="alert"></p>
+
+						<div>
+							<button type="submit" id="se_submit" class="w-full bg-orange-500 text-white px-8 py-5 rounded font-bold text-xl hover:bg-orange-600 transition-colors shadow-lg">
+								{initialCopy.button}
+							</button>
+							<p id="se_note" class="text-center text-zinc-500 text-sm mt-4">{initialCopy.note}</p>
+						</div>
 					</form>
 				</section>
 			)}
 		</main>
 	</div>
 
-	<script>
+	<script define:vars={{ COPY, SWITCHES: switches }}>
 		document.addEventListener('DOMContentLoaded', () => {
-			const partySizeInput = document.getElementById('se_party_size');
-			const partySizeMsg = document.getElementById('se_party_size_msg');
 			const form = document.getElementById('special_event_form');
+			if (!form) return;
 
-			if (!partySizeInput || !partySizeMsg || !form) return;
+			const select = document.getElementById('event_choice');
+			const sections = [...form.querySelectorAll('.se-section')];
+			const timePickers = [...form.querySelectorAll('.se-time')];
+			const hint = document.getElementById('se_choose_hint');
+			const submit = document.getElementById('se_submit');
+			const note = document.getElementById('se_note');
+			const errorEl = document.getElementById('se_error');
+			const partySize = document.getElementById('se_party_size');
+			const partySizeMsg = document.getElementById('se_party_size_msg');
 
-			function partySizeIsValid() {
-				const size = parseInt(partySizeInput.value, 10);
+			const active = () => sections.find((s) => !s.disabled);
+
+			// Turn on the time dropdown and section matching the chosen event, and
+			// turn the rest off. With a single event everything it needs is already
+			// on in the page, so nothing switches.
+			function applyChoice() {
+				if (!SWITCHES) return;
+				const option = select.selectedOptions[0];
+				const kind = option?.dataset.kind;
+				const menu = option?.dataset.menu;
+				for (const picker of timePickers) {
+					const on = picker.dataset.event === option?.dataset.event;
+					picker.hidden = !on;
+					picker.disabled = !on;
+				}
+				for (const section of sections) {
+					const on = section.dataset.kind === kind && (kind === 'dinner' || section.dataset.menu === menu);
+					section.hidden = !on;
+					section.disabled = !on;
+				}
+				if (hint) hint.hidden = !!active();
+				const copy = COPY[kind] || COPY.either;
+				submit.textContent = copy.button;
+				note.textContent = copy.note;
+				errorEl.classList.add('hidden');
+			}
+			select.addEventListener('change', applyChoice);
+			applyChoice(); // also restores the right section if the browser kept a choice on reload
+
+			// "Order Takeout" / "Reserve a Seat" on a card: choose that event in the
+			// form before scrolling to it, so the guest picks only a time.
+			document.querySelectorAll('[data-pick-event]').forEach((link) => {
+				link.addEventListener('click', () => {
+					const option = select.querySelector(`option[data-event="${link.dataset.pickEvent}"]`);
+					if (option && select.value !== option.value) {
+						select.value = option.value;
+						applyChoice();
+					}
+				});
+			});
+
+			// Dinner: parties over 6 are asked to email instead.
+			function partySizeOk() {
+				if (!partySize || partySize.closest('fieldset').disabled) return true;
+				const size = parseInt(partySize.value, 10);
 				const tooLarge = !isNaN(size) && size > 6;
 				partySizeMsg.classList.toggle('hidden', !tooLarge);
 				return !tooLarge;
 			}
+			partySize?.addEventListener('input', partySizeOk);
 
-			partySizeInput.addEventListener('input', partySizeIsValid);
+			// Takeout: write a readable order line for the email from the active menu.
+			function orderCount() {
+				const section = active();
+				if (!section || section.dataset.kind !== 'takeout') return null;
+				const inputs = [...section.querySelectorAll('.se-qty')];
+				if (inputs.length === 0) return null; // free-text order instead
+				let count = 0;
+				const lines = [];
+				for (const input of inputs) {
+					const qty = Math.max(0, Math.floor(Number(input.value) || 0));
+					if (!qty) continue;
+					count += qty;
+					lines.push(`${qty} × ${input.dataset.label}`);
+				}
+				section.querySelector('.se-summary').value = lines.join('; ');
+				if (count) errorEl.classList.add('hidden');
+				return count;
+			}
+			form.addEventListener('input', orderCount);
 
 			form.addEventListener('submit', (e) => {
-				if (!partySizeIsValid()) {
+				if (!partySizeOk()) {
 					e.preventDefault();
+					return;
 				}
+				if (orderCount() === 0) {
+					e.preventDefault();
+					errorEl.textContent = 'Choose at least one item to order.';
+					errorEl.classList.remove('hidden');
+					errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					return;
+				}
+				// Leave items nobody ordered out of the email rather than listing "0"s.
+				for (const input of form.querySelectorAll('.se-qty')) {
+					if (!(Number(input.value) > 0)) input.disabled = true;
+				}
+			});
+
+			// If the guest comes back with the Back button, the page may be restored
+			// as it was left — so switch those items back on.
+			window.addEventListener('pageshow', () => {
+				form.querySelectorAll('.se-qty').forEach((input) => (input.disabled = false));
 			});
 		});
 	</script>
