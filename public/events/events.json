@@ -1,9 +1,22 @@
 [
   {
+    "fileId": "15vOB6Zcil7phgjB-1oNd82MrUemA6CDI",
+    "name": "Holiday Surf & Turf Dinner",
+    "date": "2026-12-13",
+    "file": "/events/event-1.pdf",
+    "seatings": [
+      "17:30",
+      "17:45",
+      "18:00",
+      "18:15",
+      "18:30"
+    ]
+  },
+  {
     "fileId": "1bJ9USi488VBWdOMTdR0HK7S6YzmoaYGZ",
     "name": "Christmas Eve Takeout Dinner",
     "date": "2026-12-24",
-    "file": "/events/event-1.pdf",
+    "file": "/events/event-2.pdf",
     "seatings": [
       "15:40",
       "15:50",
@@ -44,7 +57,7 @@
     "fileId": "1HXYsBfI2s179XZ6eVb_Z9jGMUhsHkXnA",
     "name": "Christmas Day Takeout Dinner",
     "date": "2026-12-25",
-    "file": "/events/event-2.pdf",
+    "file": "/events/event-3.pdf",
     "seatings": [
       "14:40",
       "14:50",
