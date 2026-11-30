@@ -8,9 +8,13 @@
       box-sizing: border-box;
     }
 
+    [hidden] {
+      display: none !important;
+    }
+
     body {
       margin: 0;
-      padding: 24px 16px 48px;
+      padding: 24px 16px 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       color: #3f3f46;
       background: #fff;
@@ -18,7 +22,7 @@
     }
 
     .wrap {
-      max-width: 560px;
+      max-width: 600px;
       margin: 0 auto;
     }
 
@@ -42,9 +46,49 @@
     }
 
     p.intro {
-      margin: 0 0 8px;
+      margin: 0 0 12px;
       color: #71717a;
     }
+
+    a {
+      color: #ea580c;
+    }
+
+    input,
+    select,
+    button {
+      font: inherit;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    input[type="time"],
+    select {
+      padding: 8px 10px;
+      font-size: 15px;
+      color: #18181b;
+      border: 1px solid #d4d4d8;
+      border-radius: 4px;
+      background: #fff;
+    }
+
+    input:focus,
+    select:focus {
+      outline: 2px solid #fdba74;
+      outline-offset: 0;
+      border-color: #f97316;
+    }
+
+    input.invalid {
+      border-color: #dc2626;
+      background: #fef2f2;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    /* ----- Menu folders (top of page) ----- */
 
     .menu {
       border: 1px solid #e4e4e7;
@@ -54,12 +98,15 @@
       background: #fafafa;
     }
 
-    .menu .label {
+    .menu .label,
+    .event .label {
       font-weight: 700;
       color: #18181b;
+      word-break: break-word;
     }
 
-    .menu .detail {
+    .menu .detail,
+    .event .detail {
       font-size: 14px;
       color: #71717a;
       margin-top: 2px;
@@ -75,100 +122,344 @@
       color: #b91c1c;
     }
 
+    /* ----- One card per special event ----- */
+
+    .event {
+      border: 1px solid #e4e4e7;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 16px;
+      background: #fafafa;
+    }
+
+    .event.has-error {
+      border-color: #fca5a5;
+    }
+
+    .event-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .badge {
+      flex-shrink: 0;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #fff;
+      background: #f97316;
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
     .event-fields {
       display: flex;
-      gap: 10px;
-      margin-top: 12px;
+      flex-wrap: wrap;
+      gap: 10px 12px;
+      margin-top: 14px;
     }
 
     .event-fields label {
-      flex: 1;
       display: block;
-      font-size: 13px;
-      font-weight: 700;
-      color: #52525b;
+    }
+
+    .event-fields .name-field {
+      flex: 2 1 220px;
+    }
+
+    .event-fields .date-field {
+      flex: 1 1 160px;
     }
 
     .event-fields input {
       display: block;
       width: 100%;
       margin-top: 4px;
-      padding: 8px 10px;
-      font-size: 15px;
-      border: 1px solid #d4d4d8;
-      border-radius: 4px;
-      font-family: inherit;
     }
 
-    .seatings {
-      margin-top: 12px;
-    }
-
-    .seatings-label {
+    .field-label {
       font-size: 13px;
       font-weight: 700;
       color: #52525b;
     }
 
-    .seatings-label span {
+    .optional {
       font-weight: 400;
       color: #a1a1aa;
     }
 
-    .seating-list {
-      display: flex;
-      flex-wrap: wrap;
+    .kind-label {
+      display: block;
+      margin-top: 16px;
+    }
+
+    .kind {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
       margin-top: 4px;
     }
 
-    .seating {
+    .kind-option {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      column-gap: 8px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid #d4d4d8;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .kind-option.on {
+      border-color: #f97316;
+      background: #fff7ed;
+      box-shadow: inset 0 0 0 1px #f97316;
+    }
+
+    .kind-option input {
+      grid-row: span 2;
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: #f97316;
+    }
+
+    .kind-title {
+      font-weight: 700;
+      color: #18181b;
+    }
+
+    .kind-sub {
+      font-size: 13px;
+      color: #71717a;
+      line-height: 1.3;
+    }
+
+    .section {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid #e4e4e7;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .count {
+      font-size: 13px;
+      color: #71717a;
+    }
+
+    .hint {
+      font-size: 13px;
+      color: #71717a;
+      margin-top: 2px;
+    }
+
+    .empty-line {
+      font-size: 14px;
+      color: #71717a;
+      font-style: italic;
+      margin-top: 6px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .chips:empty {
+      display: none;
+    }
+
+    .chip {
       display: inline-flex;
       align-items: center;
-      border: 1px solid #d4d4d8;
-      border-radius: 4px;
+      padding-left: 10px;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      color: #18181b;
       background: #fff;
+      border: 1px solid #d4d4d8;
+      border-radius: 999px;
+      white-space: nowrap;
     }
 
-    .seating input {
-      padding: 6px 8px;
-      font-size: 15px;
-      border: 0;
-      background: transparent;
-      font-family: inherit;
-    }
-
-    /* The small seating buttons, kept apart from the big orange "Update
-       Website" button that every other <button> on this page is styled as. */
-    .seatings button,
-    .seatings button:hover:not(:disabled) {
-      width: auto;
-      margin: 0;
-      font-weight: 700;
-      background: transparent;
-      border-radius: 4px;
-    }
-
-    .seatings .remove-seating {
-      padding: 4px 10px;
-      font-size: 18px;
+    .chip-x,
+    .item-x {
+      padding: 4px 9px;
+      font-size: 17px;
       line-height: 1;
       color: #a1a1aa;
+      background: none;
+      border: 0;
+      border-radius: 999px;
     }
 
-    .seatings .remove-seating:hover:not(:disabled) {
+    .chip-x:hover,
+    .item-x:hover {
       color: #b91c1c;
     }
 
-    .seatings .add-seating {
+    .tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 16px;
       margin-top: 8px;
-      padding: 6px 0;
-      font-size: 14px;
-      color: #ea580c;
     }
 
-    .seatings .add-seating:hover:not(:disabled) {
+    .link {
+      padding: 6px 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ea580c;
+      background: none;
+      border: 0;
+    }
+
+    .link:hover {
       color: #c2410c;
+    }
+
+    .link.danger {
+      color: #b91c1c;
+    }
+
+    .link.quiet {
+      color: #71717a;
+    }
+
+    .clear-wrap {
+      font-size: 14px;
+      margin-left: auto;
+    }
+
+    .panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 10px;
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: #fff;
+      border: 1px dashed #d4d4d8;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .panel label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .small {
+      padding: 7px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      background: #f97316;
+      border: 0;
+      border-radius: 4px;
+    }
+
+    .small:hover {
+      background: #ea580c;
+    }
+
+    .flash {
+      font-size: 13px;
+      color: #15803d;
+      min-height: 0;
+    }
+
+    .flash:not(:empty) {
+      margin-top: 6px;
+    }
+
+    .flash.bad {
+      color: #b91c1c;
+    }
+
+    .item-list {
+      margin-top: 4px;
+    }
+
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .item .item-name {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .price-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: #71717a;
+    }
+
+    .item .item-price {
+      width: 76px;
+    }
+
+    .problems {
+      margin-top: 14px;
+      font-size: 14px;
+    }
+
+    .problems ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .problems li {
+      padding: 8px 12px;
+      border-radius: 4px;
+      margin-top: 6px;
+    }
+
+    .problems .err {
+      color: #991b1b;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+    }
+
+    .problems .warn {
+      color: #92400e;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+    }
+
+    .preview {
+      margin-top: 14px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: #52525b;
+      background: #fff;
+      border-left: 3px solid #f97316;
+      border-radius: 0 4px 4px 0;
+    }
+
+    .preview b {
+      color: #18181b;
     }
 
     .empty-note {
@@ -177,30 +468,64 @@
       padding: 4px 0 10px;
     }
 
-    button {
+    .load-error {
+      padding: 14px 16px;
+      font-size: 14px;
+      color: #991b1b;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 4px;
+    }
+
+    /* ----- Publish bar: stays on screen while scrolling a long page ----- */
+
+    .publish-bar {
+      position: sticky;
+      bottom: 0;
+      margin: 24px -16px 0;
+      padding: 12px 16px 16px;
+      background: rgba(255, 255, 255, 0.96);
+      border-top: 1px solid #e4e4e7;
+    }
+
+    #bar-msg {
+      font-size: 14px;
+      margin-bottom: 8px;
+      color: #9a3412;
+    }
+
+    #bar-msg.bad {
+      color: #b91c1c;
+      font-weight: 700;
+    }
+
+    #publish {
+      display: block;
       width: 100%;
-      margin-top: 24px;
-      padding: 18px;
+      padding: 16px;
       font-size: 18px;
       font-weight: 700;
       color: #fff;
       background: #f97316;
       border: 0;
       border-radius: 4px;
-      cursor: pointer;
     }
 
-    button:hover:not(:disabled) {
+    #publish:hover:not(:disabled) {
       background: #ea580c;
     }
 
-    button:disabled {
+    #publish:disabled {
       background: #d4d4d8;
       cursor: not-allowed;
     }
 
     #results {
-      margin-top: 24px;
+      padding-bottom: 48px;
+    }
+
+    #results:not(:empty) {
+      margin-top: 20px;
     }
 
     .row {
@@ -238,6 +563,12 @@
       font-size: 14px;
       color: #9a3412;
     }
+
+    @media (max-width: 420px) {
+      .kind {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 
@@ -246,7 +577,7 @@
     <h1>Publish Menus</h1>
     <div class="accent"></div>
     <p class="intro">
-      Put the new menu PDF into its Google Drive folder, then press the button below.
+      Put the new menu PDF into its Google Drive folder, then press <b>Update Website</b>.
       The newest PDF in each folder is the one that gets published.
     </p>
 
@@ -254,23 +585,43 @@
 
     <h2>Special Events</h2>
     <p class="intro">
-      Drop up to 3 PDFs into the Special Events folder — one per upcoming dinner.
-      Give each one a name and date below before publishing. If an event has set
-      seatings, add their times — guests will pick one when they book. Leave them
-      out and guests just book the event.
+      Each PDF in the Special Events folder is one event on the website (up to 6).
+      Fill in its details below. To take an event down, remove its PDF from the folder.
     </p>
     <div id="event-status">Checking the Special Events folder&hellip;</div>
 
-    <button id="publish" disabled>Update Website</button>
+    <div class="publish-bar">
+      <div id="bar-msg" hidden></div>
+      <button id="publish" type="button" disabled>Update Website</button>
+    </div>
 
     <div id="results"></div>
   </div>
 
   <script>
+    // These match the limits Code.gs enforces when it saves.
+    var MAX_TIMES = 40;
+    var MAX_ITEMS = 30;
+    var TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
     var statusEl = document.getElementById('status');
     var eventStatusEl = document.getElementById('event-status');
     var resultsEl = document.getElementById('results');
+    var barMsgEl = document.getElementById('bar-msg');
     var button = document.getElementById('publish');
+
+    // 'loading' | 'ready' | 'failed'. The button stays off while either is
+    // loading: publishing before the events have loaded would send an empty
+    // list and take every event off the website.
+    var menusState = 'loading';
+    var eventsState = 'loading';
+    var publishing = false;
+    var attempted = false;     // Missing name/date only show as errors after a first try.
+    var savedSnapshot = null;  // What's on the website, to spot unsaved edits.
+
+    // ---------------------------------------------------------------------
+    // Small helpers
+    // ---------------------------------------------------------------------
 
     function escapeHtml(text) {
       return String(text).replace(/[&<>"']/g, function (c) {
@@ -278,89 +629,618 @@
       });
     }
 
+    function each(list, fn) {
+      return Array.prototype.map.call(list, fn);
+    }
+
+    function pad(n) {
+      return (n < 10 ? '0' : '') + n;
+    }
+
+    function dateString(d) {
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    function toMinutes(hhmm) {
+      var parts = hhmm.split(':');
+      return Number(parts[0]) * 60 + Number(parts[1]);
+    }
+
+    function fromMinutes(m) {
+      return pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+    }
+
+    /** "17:30" → "5:30 pm", the same way the website shows it. */
+    function formatTime(hhmm) {
+      var h = Number(hhmm.slice(0, 2));
+      return (h % 12 || 12) + ':' + hhmm.slice(3, 5) + ' ' + (h < 12 ? 'am' : 'pm');
+    }
+
+    function listTimes(times) {
+      var labels = times.map(formatTime);
+      return labels.length > 1 ? labels.slice(0, -1).join(', ') + ' or ' + labels[labels.length - 1] : labels[0];
+    }
+
+    function longDate(dateStr) {
+      var p = dateStr.split('-').map(Number);
+      return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('en-US', {
+        weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
+      });
+    }
+
+    /** Keeps real times only, once each, in order. */
+    function cleanTimes(raw) {
+      var seen = {};
+      return (Array.isArray(raw) ? raw : [])
+        .map(function (t) { return String(t).trim().slice(0, 5); })
+        .filter(function (t) {
+          if (!TIME_PATTERN.test(t) || seen[t]) return false;
+          seen[t] = true;
+          return true;
+        })
+        .sort();
+    }
+
+    /** '' → null (no price shown), '12' or '$12.50' → a number, anything else → NaN. */
+    function parsePrice(text) {
+      text = String(text || '').trim().replace(/^\$\s*/, '');
+      if (!text) return null;
+      if (!/^\d{1,4}(\.\d{1,2})?$/.test(text)) return NaN;
+      return Number(text);
+    }
+
+    function priceText(price) {
+      if (typeof price !== 'number' || !isFinite(price)) return '';
+      return price % 1 === 0 ? String(price) : price.toFixed(2);
+    }
+
+    // ---------------------------------------------------------------------
+    // Menu folders
+    // ---------------------------------------------------------------------
+
     function renderStatus(menus) {
+      menusState = 'ready';
       statusEl.innerHTML = menus.map(function (menu) {
         return '<div class="menu' + (menu.ok ? '' : ' bad') + '">' +
           '<div class="label">' + escapeHtml(menu.label) + '</div>' +
           '<div class="detail">' + escapeHtml(menu.detail) + '</div>' +
           '</div>';
       }).join('');
-      button.disabled = false;
+      updateButton();
+    }
+
+    function menusFailed(err) {
+      menusState = 'failed';
+      statusEl.innerHTML = '<div class="load-error">Couldn\'t check the menu folders: ' +
+        escapeHtml(err.message || err) + '. Reload the page to try again.</div>';
+      updateButton();
+    }
+
+    // ---------------------------------------------------------------------
+    // Special event cards
+    // ---------------------------------------------------------------------
+
+    function rows() {
+      return Array.prototype.slice.call(eventStatusEl.querySelectorAll('.event'));
+    }
+
+    /** Dated events in date order, then any new ones without a date yet. */
+    function byDate(a, b) {
+      var x = a.date || '9999-99-99';
+      var y = b.date || '9999-99-99';
+      return x < y ? -1 : x > y ? 1 : 0;
     }
 
     function renderEventStatus(events) {
-      if (events.length === 0) {
-        eventStatusEl.innerHTML = '<p class="empty-note">No PDFs in the Special Events folder yet.</p>';
-        return;
+      eventsState = 'ready';
+      attempted = false;
+
+      if (!events.length) {
+        eventStatusEl.innerHTML = '<p class="empty-note">No PDFs in the Special Events folder. ' +
+          'Drop one in, then reload this page.</p>';
+      } else {
+        eventStatusEl.innerHTML = events.slice().sort(byDate).map(eventHtml).join('');
       }
 
-      eventStatusEl.innerHTML = events.map(function (event) {
-        return '<div class="menu" data-file-id="' + escapeHtml(event.fileId) + '">' +
-          '<div class="label">' + escapeHtml(event.driveFileName) + '</div>' +
-          '<div class="detail">Uploaded ' + escapeHtml(event.lastModified) + '</div>' +
-          '<div class="event-fields">' +
-          '<label>Event Name' +
-          '<input type="text" class="event-name" placeholder="e.g. Wine Pairing Dinner" value="' + escapeHtml(event.name) + '" required />' +
-          '</label>' +
-          '<label>Event Date' +
-          '<input type="date" class="event-date" value="' + escapeHtml(event.date) + '" required />' +
-          '</label>' +
-          '</div>' +
-          '<div class="seatings">' +
-          '<div class="seatings-label">Seating times <span>(optional)</span></div>' +
-          '<div class="seating-list">' + (event.seatings || []).map(seatingHtml).join('') + '</div>' +
-          '<button type="button" class="add-seating">+ Add a seating time</button>' +
-          '</div>' +
-          '</div>';
+      savedSnapshot = snapshot();
+      refreshAll();
+      updateButton();
+    }
+
+    function eventsFailed(err) {
+      eventsState = 'failed';
+      eventStatusEl.innerHTML = '<div class="load-error">Couldn\'t read the Special Events folder: ' +
+        escapeHtml(err.message || err) + '. Your events on the website are safe — they won\'t be ' +
+        'changed. Reload the page to try again.</div>';
+      updateButton();
+    }
+
+    function eventHtml(event, i) {
+      var takeout = event.takeout === true;
+      var isNew = !event.name && !event.date;
+      return '<div class="event" data-file-id="' + escapeHtml(event.fileId) + '">' +
+        '<div class="event-head">' +
+        '<div>' +
+        '<div class="label">' + escapeHtml(event.driveFileName) + '</div>' +
+        '<div class="detail">Uploaded ' + escapeHtml(event.lastModified) + ' &middot; ' +
+        '<a href="https://drive.google.com/file/d/' + encodeURIComponent(event.fileId) + '/view" target="_blank" rel="noopener">Open PDF</a></div>' +
+        '</div>' +
+        (isNew ? '<span class="badge">New</span>' : '') +
+        '</div>' +
+
+        '<div class="event-fields">' +
+        '<label class="name-field"><span class="field-label">Event name</span>' +
+        '<input type="text" class="event-name" maxlength="100" placeholder="e.g. Wine Pairing Dinner" value="' + escapeHtml(event.name || '') + '" />' +
+        '</label>' +
+        '<label class="date-field"><span class="field-label">Date</span>' +
+        '<input type="date" class="event-date" value="' + escapeHtml(event.date || '') + '" />' +
+        '</label>' +
+        '</div>' +
+
+        '<span class="field-label kind-label">How guests sign up</span>' +
+        '<div class="kind" role="radiogroup">' +
+        kindOption(i, 'dinner', !takeout, 'Reserve a seat', 'Sit-down dinner') +
+        kindOption(i, 'takeout', takeout, 'Order takeout', 'Picked up and paid for in person') +
+        '</div>' +
+
+        timesSectionHtml(event, takeout) +
+        itemsSectionHtml(event, takeout) +
+
+        '<div class="problems" hidden></div>' +
+        '<div class="preview"></div>' +
+        '</div>';
+    }
+
+    function kindOption(i, value, checked, title, sub) {
+      return '<label class="kind-option">' +
+        '<input type="radio" class="event-kind" name="kind-' + i + '" value="' + value + '"' + (checked ? ' checked' : '') + ' />' +
+        '<span class="kind-title">' + title + '</span>' +
+        '<span class="kind-sub">' + sub + '</span>' +
+        '</label>';
+    }
+
+    function timesSectionHtml(event, takeout) {
+      var steps = [5, 10, 15, 20, 30, 60].map(function (n) {
+        return '<option value="' + n + '"' + (n === 15 ? ' selected' : '') + '>' + (n === 60 ? '1 hour' : n + ' min') + '</option>';
       }).join('');
+
+      return '<div class="section times-section">' +
+        '<div class="section-head">' +
+        '<span class="field-label"><span class="times-word">' + (takeout ? 'Pickup' : 'Seating') + '</span> times <span class="optional">(optional)</span></span>' +
+        '<span class="count times-count"></span>' +
+        '</div>' +
+        '<div class="chips">' + cleanTimes(event.seatings).map(chipHtml).join('') + '</div>' +
+        '<div class="empty-line times-empty">No set times — guests won\'t be asked to pick one.</div>' +
+        '<div class="tools">' +
+        '<button type="button" class="link open-panel" data-panel="one">+ Add a time</button>' +
+        '<button type="button" class="link open-panel" data-panel="range">+ Add a range of times</button>' +
+        '<span class="clear-wrap"></span>' +
+        '</div>' +
+        '<div class="panel" data-panel="one" hidden>' +
+        '<input type="time" class="one-time" aria-label="Time to add" />' +
+        '<button type="button" class="small add-one">Add</button>' +
+        '<button type="button" class="link quiet close-panel">Done</button>' +
+        '</div>' +
+        '<div class="panel" data-panel="range" hidden>' +
+        '<label>From <input type="time" class="range-from" /></label>' +
+        '<label>to <input type="time" class="range-to" /></label>' +
+        '<label>every <select class="range-step">' + steps + '</select></label>' +
+        '<button type="button" class="small add-range">Add times</button>' +
+        '<button type="button" class="link quiet close-panel">Done</button>' +
+        '</div>' +
+        '<div class="flash" aria-live="polite"></div>' +
+        '</div>';
     }
 
-    /** One seating time picker, with a button to remove it. */
-    function seatingHtml(time) {
-      return '<span class="seating">' +
-        '<input type="time" class="seating-time" value="' + escapeHtml(time || '') + '" aria-label="Seating time" />' +
-        '<button type="button" class="remove-seating" aria-label="Remove this seating time">&times;</button>' +
-        '</span>';
+    function chipHtml(time) {
+      return '<span class="chip" data-time="' + time + '">' + formatTime(time) +
+        '<button type="button" class="chip-x" aria-label="Remove ' + formatTime(time) + '">&times;</button></span>';
     }
 
-    // The event rows are re-drawn whenever the page refreshes, so listen once on
-    // their container rather than on each button.
+    function itemsSectionHtml(event, takeout) {
+      var items = (Array.isArray(event.menu) ? event.menu : []).filter(function (item) { return item && item.name; });
+      return '<div class="section items-section"' + (takeout ? '' : ' hidden') + '>' +
+        '<div class="section-head">' +
+        '<span class="field-label">Menu items <span class="optional">(optional)</span></span>' +
+        '<span class="count items-count"></span>' +
+        '</div>' +
+        '<div class="hint">Guests choose how many of each. Leave a price blank to not show one.</div>' +
+        '<div class="item-list">' + items.map(itemHtml).join('') + '</div>' +
+        '<div class="empty-line items-empty">No items yet — guests will type their order in a message box instead.</div>' +
+        '<div class="tools">' +
+        '<button type="button" class="link add-item">+ Add a menu item</button>' +
+        '</div>' +
+        '<div class="flash" aria-live="polite"></div>' +
+        '</div>';
+    }
+
+    function itemHtml(item) {
+      item = item || {};
+      return '<div class="item">' +
+        '<input type="text" class="item-name" maxlength="80" placeholder="e.g. Roasted Turkey" value="' + escapeHtml(item.name || '') + '" aria-label="Menu item" />' +
+        '<span class="price-wrap">$<input type="text" inputmode="decimal" class="item-price" placeholder="Price" value="' + escapeHtml(priceText(item.price)) + '" aria-label="Price" /></span>' +
+        '<button type="button" class="item-x" aria-label="Remove this item">&times;</button>' +
+        '</div>';
+    }
+
+    // ---------------------------------------------------------------------
+    // Reading a card back out
+    // ---------------------------------------------------------------------
+
+    function chipTimes(row) {
+      return each(row.querySelectorAll('.chip'), function (chip) { return chip.getAttribute('data-time'); });
+    }
+
+    function readRow(row) {
+      return {
+        fileId: row.getAttribute('data-file-id'),
+        name: row.querySelector('.event-name').value.trim(),
+        date: row.querySelector('.event-date').value,
+        seatings: chipTimes(row),
+        takeout: row.querySelector('.event-kind[value="takeout"]').checked,
+        items: each(row.querySelectorAll('.item'), function (item) {
+          var raw = item.querySelector('.item-price').value;
+          return { name: item.querySelector('.item-name').value.trim(), rawPrice: raw.trim(), price: parsePrice(raw) };
+        })
+      };
+    }
+
+    /** What gets sent to Code.gs, in date order (which is the order the website lists them). */
+    function collectEventEntries() {
+      return rows().map(function (row) {
+        var r = readRow(row);
+        return {
+          fileId: r.fileId,
+          name: r.name,
+          date: r.date,
+          seatings: r.seatings,
+          takeout: r.takeout,
+          // Menu items only count for takeout. Switching an event back to
+          // "Reserve a seat" keeps them on the page, so nothing is lost by a mis-click.
+          menu: !r.takeout ? [] : r.items
+            .filter(function (item) { return item.name; })
+            .map(function (item) {
+              return { name: item.name, price: typeof item.price === 'number' && isFinite(item.price) ? item.price : null };
+            })
+        };
+      }).sort(byDate);
+    }
+
+    function snapshot() {
+      return JSON.stringify(collectEventEntries());
+    }
+
+    function isDirty() {
+      return eventsState === 'ready' && savedSnapshot !== null && snapshot() !== savedSnapshot;
+    }
+
+    // ---------------------------------------------------------------------
+    // Keeping every card's counts, checks and preview up to date
+    // ---------------------------------------------------------------------
+
+    function problemsFor(row, r, allRows) {
+      var errors = [];
+      var warnings = [];
+      var today = dateString(new Date());
+      var yearAway = new Date();
+      yearAway.setFullYear(yearAway.getFullYear() + 1);
+
+      if (attempted && !r.name) errors.push('Add the event name.');
+      if (attempted && !r.date) errors.push('Add the date.');
+
+      if (r.takeout) {
+        var seenItems = {};
+        r.items.forEach(function (item) {
+          var key = item.name.toLowerCase();
+          if (item.name && seenItems[key]) {
+            errors.push('“' + item.name + '” is listed twice. Remove one of them.');
+          }
+          seenItems[key] = true;
+          if (!item.name && item.rawPrice) {
+            errors.push('A menu item has a price but no name. Name it, or remove it with ×.');
+          } else if (item.name && isNaN(item.price)) {
+            errors.push('The price for “' + item.name + '” isn’t a number. Use something like 12 or 12.50.');
+          }
+        });
+      }
+
+      var onePanel = row.querySelector('.panel[data-panel="one"]');
+      if (attempted && !onePanel.hidden && onePanel.querySelector('.one-time').value) {
+        errors.push('You picked a time but didn’t press Add.');
+      }
+      var rangePanel = row.querySelector('.panel[data-panel="range"]');
+      if (attempted && !rangePanel.hidden && rangePanel.querySelector('.range-from').value && rangePanel.querySelector('.range-to').value) {
+        errors.push('You set a range of times but didn’t press Add times.');
+      }
+
+      if (r.date && r.date < today) {
+        warnings.push('This date has passed. The event stays on the website until you remove its PDF from the Drive folder.');
+      } else if (r.date && r.date > dateString(yearAway)) {
+        warnings.push('This date is more than a year away — is the year right?');
+      }
+
+      if (r.name && r.date) {
+        var twin = allRows.some(function (other) {
+          if (other === row) return false;
+          var o = readRow(other);
+          return o.name.toLowerCase() === r.name.toLowerCase() && o.date === r.date;
+        });
+        if (twin) warnings.push('Another event has the same name and date. Is this PDF in the folder twice?');
+      }
+
+      // Several items with the same mistake only need saying once.
+      errors = errors.filter(function (msg, i) { return errors.indexOf(msg) === i; });
+      return { errors: errors, warnings: warnings };
+    }
+
+    function describeTimes(r) {
+      var times = r.seatings;
+      if (!times.length) return '';
+      if (r.takeout) {
+        return times.length <= 3
+          ? 'Pickup at ' + listTimes(times)
+          : 'Pickup between ' + formatTime(times[0]) + ' and ' + formatTime(times[times.length - 1]);
+      }
+      return (times.length === 1 ? 'Seating at ' : 'Seatings at ') + listTimes(times);
+    }
+
+    function refreshRow(row, allRows) {
+      var r = readRow(row);
+      var namedItems = r.items.filter(function (item) { return item.name; });
+
+      each(row.querySelectorAll('.kind-option'), function (option) {
+        option.classList.toggle('on', option.querySelector('input').checked);
+      });
+      row.querySelector('.times-word').textContent = r.takeout ? 'Pickup' : 'Seating';
+      row.querySelector('.items-section').hidden = !r.takeout;
+
+      var n = r.seatings.length;
+      row.querySelector('.times-count').textContent = n ? n + (n === 1 ? ' time' : ' times') : '';
+      row.querySelector('.times-empty').hidden = n > 0;
+      var clearWrap = row.querySelector('.clear-wrap');
+      if (n < 2) {
+        clearWrap.innerHTML = '';
+      } else if (!clearWrap.querySelector('.confirm-clear')) {
+        clearWrap.innerHTML = '<button type="button" class="link danger clear-times">Clear all</button>';
+      }
+
+      var m = namedItems.length;
+      row.querySelector('.items-count').textContent = m ? m + (m === 1 ? ' item' : ' items') : '';
+      row.querySelector('.items-empty').hidden = r.items.length > 0;
+
+      // Problems
+      var p = problemsFor(row, r, allRows);
+      var box = row.querySelector('.problems');
+      box.hidden = !p.errors.length && !p.warnings.length;
+      box.innerHTML = '<ul>' +
+        p.errors.map(function (msg) { return '<li class="err">' + escapeHtml(msg) + '</li>'; }).join('') +
+        p.warnings.map(function (msg) { return '<li class="warn">' + escapeHtml(msg) + '</li>'; }).join('') +
+        '</ul>';
+      row.classList.toggle('has-error', p.errors.length > 0);
+      row.querySelector('.event-name').classList.toggle('invalid', attempted && !r.name);
+      row.querySelector('.event-date').classList.toggle('invalid', attempted && !r.date);
+      each(row.querySelectorAll('.item'), function (item, i) {
+        var it = r.items[i];
+        item.querySelector('.item-name').classList.toggle('invalid', !!(r.takeout && !it.name && it.rawPrice));
+        item.querySelector('.item-price').classList.toggle('invalid', !!(r.takeout && it.name && isNaN(it.price)));
+      });
+
+      // Preview: one line, the way it reads on the website.
+      var parts = [
+        r.name ? '<b>' + escapeHtml(r.name) + '</b>' : '<i>No name yet</i>',
+        r.date ? escapeHtml(longDate(r.date)) : '<i>No date yet</i>'
+      ];
+      var times = describeTimes(r);
+      if (times) parts.push(escapeHtml(times));
+      parts.push(r.takeout
+        ? (m ? 'Order form with ' + m + (m === 1 ? ' item' : ' items') : 'Order form where guests type what they’d like')
+        : 'Reservation form');
+      row.querySelector('.preview').innerHTML = 'On the website: ' + parts.join(' &middot; ');
+    }
+
+    function refreshBar() {
+      var errorCount = attempted ? eventStatusEl.querySelectorAll('.event.has-error').length : 0;
+      if (errorCount) {
+        barMsgEl.className = 'bad';
+        barMsgEl.textContent = errorCount === 1
+          ? 'One event needs fixing — see the red box above.'
+          : errorCount + ' events need fixing — see the red boxes above.';
+        barMsgEl.hidden = false;
+      } else if (isDirty() && !publishing) {
+        barMsgEl.className = '';
+        barMsgEl.textContent = 'You have changes that aren’t on the website yet.';
+        barMsgEl.hidden = false;
+      } else {
+        barMsgEl.hidden = true;
+      }
+    }
+
+    function refreshAll() {
+      var allRows = rows();
+      allRows.forEach(function (row) { refreshRow(row, allRows); });
+      refreshBar();
+    }
+
+    function updateButton() {
+      var loading = menusState === 'loading' || eventsState === 'loading';
+      var nothingLoaded = menusState === 'failed' && eventsState === 'failed';
+      button.disabled = publishing || loading || nothingLoaded;
+    }
+
+    var flashTimers = new WeakMap();
+    function flash(section, message, bad) {
+      var el = section.querySelector('.flash');
+      el.textContent = message;
+      el.classList.toggle('bad', !!bad);
+      clearTimeout(flashTimers.get(el));
+      flashTimers.set(el, setTimeout(function () { el.textContent = ''; }, 5000));
+    }
+
+    // ---------------------------------------------------------------------
+    // Editing times and menu items
+    // ---------------------------------------------------------------------
+
+    /** Adds times to a card, keeping them sorted, once each, and under the limit. */
+    function addTimes(row, times) {
+      var current = chipTimes(row);
+      var seen = {};
+      current.forEach(function (t) { seen[t] = true; });
+      var added = 0, already = 0, overLimit = 0;
+      cleanTimes(times).forEach(function (t) {
+        if (seen[t]) { already++; return; }
+        if (current.length >= MAX_TIMES) { overLimit++; return; }
+        seen[t] = true;
+        current.push(t);
+        added++;
+      });
+      current.sort();
+      row.querySelector('.chips').innerHTML = current.map(chipHtml).join('');
+
+      var section = row.querySelector('.times-section');
+      if (overLimit) {
+        flash(section, 'Added ' + added + '. An event can have up to ' + MAX_TIMES + ' times, so ' + overLimit + ' were left out.', true);
+      } else if (!added) {
+        flash(section, already === 1 ? 'That time is already there.' : 'Those times are already there.', true);
+      } else {
+        flash(section, 'Added ' + added + (added === 1 ? ' time' : ' times') + (already ? ' (' + already + ' were already there).' : '.'));
+      }
+      return added;
+    }
+
+    function addItemRow(row, item) {
+      var list = row.querySelector('.item-list');
+      if (list.children.length >= MAX_ITEMS) {
+        flash(row.querySelector('.items-section'), 'An event can have up to ' + MAX_ITEMS + ' menu items.', true);
+        return null;
+      }
+      list.insertAdjacentHTML('beforeend', itemHtml(item));
+      return list.lastElementChild;
+    }
+
+    function closePanel(panel) {
+      panel.hidden = true;
+      each(panel.querySelectorAll('input'), function (input) { input.value = ''; });
+    }
+
+    // The cards are re-drawn after every publish, so listen once on their
+    // container rather than on each button.
     eventStatusEl.addEventListener('click', function (e) {
-      var target = e.target;
-      if (target.classList.contains('add-seating')) {
-        var list = target.parentNode.querySelector('.seating-list');
-        list.insertAdjacentHTML('beforeend', seatingHtml(''));
-        list.lastChild.querySelector('input').focus();
-      } else if (target.classList.contains('remove-seating')) {
-        target.parentNode.parentNode.removeChild(target.parentNode);
+      var t = e.target.closest('button');
+      if (!t) return;
+      var row = t.closest('.event');
+      var cl = t.classList;
+
+      if (cl.contains('chip-x')) {
+        var times = row.querySelector('.times-section');
+        t.parentNode.remove();
+        times.querySelector('.open-panel').focus();
+      } else if (cl.contains('open-panel')) {
+        var which = t.getAttribute('data-panel');
+        each(row.querySelectorAll('.times-section .panel'), function (panel) {
+          if (panel.getAttribute('data-panel') === which) {
+            panel.hidden = false;
+            panel.querySelector('input').focus();
+          } else {
+            closePanel(panel);
+          }
+        });
+      } else if (cl.contains('close-panel')) {
+        closePanel(t.closest('.panel'));
+      } else if (cl.contains('add-one')) {
+        var input = row.querySelector('.one-time');
+        if (!input.value) {
+          flash(row.querySelector('.times-section'), 'Pick a time first.', true);
+        } else {
+          addTimes(row, [input.value]);
+          input.value = '';
+        }
+        input.focus();
+      } else if (cl.contains('add-range')) {
+        addRange(row);
+      } else if (cl.contains('clear-times')) {
+        var n = chipTimes(row).length;
+        t.parentNode.innerHTML = 'Remove all ' + n + '? ' +
+          '<button type="button" class="link danger confirm-clear">Yes, remove</button> ' +
+          '<button type="button" class="link quiet cancel-clear">Keep them</button>';
+        return refreshAll(); // skip the generic refresh below, which would undo the question
+      } else if (cl.contains('confirm-clear')) {
+        row.querySelector('.chips').innerHTML = '';
+        t.parentNode.innerHTML = '';
+      } else if (cl.contains('cancel-clear')) {
+        t.parentNode.innerHTML = '';
+      } else if (cl.contains('add-item')) {
+        var added = addItemRow(row, null);
+        if (added) added.querySelector('.item-name').focus();
+      } else if (cl.contains('item-x')) {
+        t.parentNode.remove();
+      }
+      refreshAll();
+    });
+
+    function addRange(row) {
+      var section = row.querySelector('.times-section');
+      var from = row.querySelector('.range-from').value;
+      var to = row.querySelector('.range-to').value;
+      var step = Number(row.querySelector('.range-step').value);
+      if (!from || !to) {
+        return flash(section, 'Pick a start and an end time.', true);
+      }
+      var a = toMinutes(from), b = toMinutes(to);
+      if (b < a) {
+        return flash(section, 'The end time is before the start time.', true);
+      }
+      var times = [];
+      for (var m = a; m <= b && times.length <= MAX_TIMES; m += step) {
+        times.push(fromMinutes(m));
+      }
+      if (addTimes(row, times)) {
+        closePanel(row.querySelector('.panel[data-panel="range"]'));
+      }
+    }
+
+    eventStatusEl.addEventListener('change', refreshAll);
+
+    eventStatusEl.addEventListener('input', refreshAll);
+
+    // Enter moves through a menu list (adding a new row at the end), and adds a time.
+    eventStatusEl.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      var t = e.target;
+      var row = t.closest('.event');
+      if (t.classList.contains('item-name') || t.classList.contains('item-price')) {
+        e.preventDefault();
+        var item = t.closest('.item');
+        var next = item.nextElementSibling;
+        if (next) {
+          next.querySelector('.item-name').focus();
+        } else if (item.querySelector('.item-name').value.trim()) {
+          var added = addItemRow(row, null);
+          if (added) added.querySelector('.item-name').focus();
+          refreshAll();
+        }
+      } else if (t.classList.contains('one-time')) {
+        e.preventDefault();
+        row.querySelector('.add-one').click();
+      } else if (t.classList.contains('range-from') || t.classList.contains('range-to')) {
+        e.preventDefault();
+        addRange(row);
+        refreshAll();
       }
     });
 
-    /** Reads the current Special Events rows back out of the page. */
-    function collectEventEntries() {
-      return Array.prototype.map.call(eventStatusEl.querySelectorAll('.menu[data-file-id]'), function (row) {
-        return {
-          fileId: row.getAttribute('data-file-id'),
-          name: row.querySelector('.event-name').value.trim(),
-          date: row.querySelector('.event-date').value,
-          // A picker that was added but left blank is simply ignored.
-          seatings: Array.prototype.map.call(row.querySelectorAll('.seating-time'), function (input) {
-            return input.value;
-          }).filter(Boolean)
-        };
-      });
-    }
-
-    /** Returns an error message if any Special Event is missing a name/date, otherwise null. */
-    function validateEventEntries(entries) {
-      var missing = entries.some(function (e) { return !e.name || !e.date; });
-      if (missing) {
-        return 'Please fill in a name and date for every special event before publishing.';
+    // A reminder if the page is closed with edits that aren't published yet.
+    window.addEventListener('beforeunload', function (e) {
+      if (isDirty() && !publishing) {
+        e.preventDefault();
+        e.returnValue = '';
       }
-      return null;
-    }
+    });
 
-    function renderResults(results) {
+    // ---------------------------------------------------------------------
+    // Publishing
+    // ---------------------------------------------------------------------
+
+    function renderResults(results, eventsSkipped) {
       var anyUpdated = results.some(function (r) { return r.status === 'updated'; });
 
       resultsEl.innerHTML =
@@ -373,48 +1253,71 @@
             escapeHtml(r.label) + '</span> &middot; ' + escapeHtml(r.detail) +
             '</div>';
         }).join('') +
+        (eventsSkipped
+          ? '<div class="note">Special events were left as they are, because the folder couldn\'t be read.</div>'
+          : '') +
         (anyUpdated
           ? '<div class="note">Changes sent. The website will show them in about 2 minutes.</div>'
           : '<div class="note">No changes were needed &mdash; the website already has everything above.</div>');
 
-      button.disabled = false;
+      publishing = false;
       button.textContent = 'Update Website';
+      resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       loadStatus();
     }
 
     function showFailure(err) {
-      resultsEl.innerHTML =
-        '<div class="note">Something went wrong: ' + escapeHtml(err.message || err) + '</div>';
-      button.disabled = false;
+      publishing = false;
       button.textContent = 'Update Website';
+      resultsEl.innerHTML =
+        '<div class="note">Something went wrong: ' + escapeHtml(err.message || err) +
+        '. Your edits are still on this page — try <b>Update Website</b> again.</div>';
+      updateButton();
+      refreshBar();
+      resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function loadStatus() {
-      google.script.run.withSuccessHandler(renderStatus).withFailureHandler(showFailure).getMenuStatus();
-      google.script.run.withSuccessHandler(renderEventStatus).withFailureHandler(showFailure).getSpecialEventStatus();
+      menusState = 'loading';
+      eventsState = 'loading';
+      updateButton();
+      google.script.run.withSuccessHandler(renderStatus).withFailureHandler(menusFailed).getMenuStatus();
+      google.script.run.withSuccessHandler(renderEventStatus).withFailureHandler(eventsFailed).getSpecialEventStatus();
+    }
+
+    function publishEvents(menuResults) {
+      if (eventsState !== 'ready') {
+        return renderResults(menuResults, true);
+      }
+      google.script.run
+        .withSuccessHandler(function (eventResults) {
+          renderResults(menuResults.concat(eventResults), false);
+        })
+        .withFailureHandler(showFailure)
+        .publishSpecialEvents(collectEventEntries());
     }
 
     button.addEventListener('click', function () {
-      var eventEntries = collectEventEntries();
-      var validationError = validateEventEntries(eventEntries);
-      if (validationError) {
-        resultsEl.innerHTML = '<div class="note">' + escapeHtml(validationError) + '</div>';
+      if (button.disabled) return;
+      attempted = true;
+      refreshAll();
+      var firstBad = eventStatusEl.querySelector('.event.has-error');
+      if (firstBad) {
+        firstBad.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
 
-      button.disabled = true;
+      publishing = true;
+      updateButton();
+      refreshBar();
       button.textContent = 'Publishing…';
       resultsEl.innerHTML = '';
 
+      if (menusState !== 'ready') {
+        return publishEvents([]);
+      }
       google.script.run
-        .withSuccessHandler(function (menuResults) {
-          google.script.run
-            .withSuccessHandler(function (eventResults) {
-              renderResults(menuResults.concat(eventResults));
-            })
-            .withFailureHandler(showFailure)
-            .publishSpecialEvents(eventEntries);
-        })
+        .withSuccessHandler(publishEvents)
         .withFailureHandler(showFailure)
         .publishMenus();
     });

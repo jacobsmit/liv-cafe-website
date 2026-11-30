@@ -10,17 +10,32 @@ to that filename, which triggers the normal GitHub Actions deploy. Because the
 destination filename is fixed, whatever the chef names their file, the links on
 the site can never break.
 
-**How special events work:** one Drive folder holds up to 3 PDFs at a time —
-one per upcoming special dinner. The script takes the *newest 3* PDFs in that
+**How special events work:** one Drive folder holds up to 6 PDFs at a time —
+one per upcoming special event. The script takes the *newest 6* PDFs in that
 folder, and the chef gives each one a name and date on the same publish page.
+Events are published in date order, which is the order the website lists them.
 Removing a PDF from the folder removes that event from the site on the next
 publish.
 
-**Seating times are optional.** For an event with set seatings (an afternoon
-tea at 3:00, 3:15 and 3:30, say), the chef adds each time on the publish page
-with **+ Add a seating time**. Guests then choose a seating as part of picking
-the event when they book, and the time shows on the event's card. An event with
-no seating times books as a single choice, exactly as before.
+**Each event is either a sit-down dinner or takeout.** On the publish page the
+chef picks **Reserve a seat** or **Order takeout** for each event, and the form
+on the Special Events page changes to match whichever event a guest picks:
+
+- **Reserve a seat** — guests send a reservation request with a party size.
+- **Order takeout** — guests send an order request. If the chef has listed
+  menu items (with optional prices), guests choose how many of each;
+  otherwise they type their order in a message box. Payment is taken at
+  pickup, and the email subject says "New Takeout Order Request".
+
+**Times are optional.** For a dinner they're seatings; for takeout, pickup
+times. The chef adds them one at a time with **+ Add a time**, or a whole run
+at once with **+ Add a range of times** (from, to, and every so many
+minutes), and removes any with ×. Guests then pick a time as part of their
+booking or order. An event with no times books as a single choice.
+
+**Limits:** up to 40 times and 30 menu items per event. The publish page
+checks for mistakes (a missing name or date, a price that isn't a number, an
+item listed twice) and won't publish until they're fixed.
 
 ---
 
@@ -38,7 +53,7 @@ called "Liv Website Menus":
 - `Special Events`
 
 Put the current PDF in each menu folder (the Special Events folder can start
-empty, or with up to 3 PDFs for any dinners already planned). Share the parent
+empty, or with up to 6 PDFs for any events already planned). Share the parent
 folder with the chef so they can add files.
 
 For each folder, open it and copy the ID from the URL:
@@ -127,6 +142,12 @@ a different URL, and the chef's bookmark keeps pointing at the old version.
 > 3. Open the **Publish Menus** bookmark.
 > 4. Check it shows your new file, then press **Update Website**.
 > 5. The website updates about 2 minutes later.
+>
+> **For a special event:** drop its PDF into the Special Events folder, open the
+> bookmark, and fill in the new event (marked **New**): its name, date, whether
+> guests reserve a seat or order takeout, and any times or menu items. The
+> "On the website" line under it shows how it will read to guests. Then press
+> **Update Website**.
 
 ---
 
