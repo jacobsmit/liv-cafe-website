@@ -37,6 +37,13 @@ var SPECIAL_EVENTS_FOLDER_ID = 'PASTE_SPECIAL_EVENTS_FOLDER_ID';
 var EVENTS_DIR = 'public/events';
 var MAX_SPECIAL_EVENTS = 6;
 
+// Normal dinner service. The usual nights and seatings are part of the website
+// (changed by editing DINNER_SCHEDULE_PATH, not from this tool). The chef can
+// switch seatings off on specific dates, which is saved to DINNER_OFF_PATH.
+var DINNER_SCHEDULE_PATH = 'src/data/dinner-seatings.json';
+var DINNER_OFF_PATH = 'src/data/dinner-seatings-off.json';
+var MAX_DINNER_DATES = 100;
+
 // Only these Google accounts may use this tool. This only takes effect once
 // the deployment's "Execute as" is set to "User accessing the web app" —
 // with "Execute as: Me", Apps Script doesn't reliably expose the caller's
@@ -496,14 +503,161 @@ function publishSpecialEvents(entries) {
       if (current.sha) {
         jsonPayload.sha = current.sha;
       }
-      githubRequest(
+      var listResponse = githubRequest(
         '/repos/' + REPO_OWNER + '/' + REPO_NAME + '/contents/' + EVENTS_DIR + '/events.json',
         { method: 'put', contentType: 'application/json', payload: JSON.stringify(jsonPayload) }
       );
+      // Names, dates, times and menus are all in this file, so the chef has
+      // to hear whether it saved — a change to just those touches no PDF.
+      if (listResponse.code === 200 || listResponse.code === 201) {
+        results.push({ label: 'Special events list', status: 'updated', detail: 'Names, dates, times and menus saved' });
+      } else if (listResponse.code === 401 || listResponse.code === 403) {
+        results.push({ label: 'Special events list', status: 'error', detail: 'GitHub refused the access token — it has probably expired.' });
+      } else {
+        results.push({ label: 'Special events list', status: 'error', detail: 'GitHub error ' + listResponse.code + '. Press Update Website again.' });
+      }
     }
   } catch (err) {
     results.push({ label: 'Special events list', status: 'error', detail: String(err.message || err) });
   }
 
   return results;
+}
+
+// ---------------------------------------------------------------------------
+// Dinner seatings
+// ---------------------------------------------------------------------------
+
+var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Reads a JSON file from the repo: {sha, data}, or {sha: null, data: null} if it isn't there yet. */
+function fetchRepoJson(repoPath) {
+  var response = githubRequest(
+    '/repos/' + REPO_OWNER + '/' + REPO_NAME + '/contents/' + repoPath + '?ref=' + BRANCH,
+    { method: 'get' }
+  );
+
+  if (response.code === 404) return { sha: null, data: null };
+  if (response.code === 401 || response.code === 403) {
+    throw new Error('GitHub refused the access token — it has probably expired.');
+  }
+  if (response.code !== 200) {
+    throw new Error('Could not read ' + repoPath + ' (error ' + response.code + ').');
+  }
+
+  var body = JSON.parse(response.body);
+  var content = Utilities.newBlob(Utilities.base64Decode(body.content)).getDataAsString();
+  return { sha: body.sha, data: JSON.parse(content) };
+}
+
+/** The website's usual dinner nights (0 = Sunday … 6 = Saturday) and seatings ("HH:MM"). */
+function fetchDinnerSchedule() {
+  var raw = fetchRepoJson(DINNER_SCHEDULE_PATH).data;
+  if (!raw || !Array.isArray(raw.nights) || !Array.isArray(raw.times)) {
+    throw new Error('The website has no dinner schedule (' + DINNER_SCHEDULE_PATH + ').');
+  }
+  var nights = raw.nights
+    .map(function (name) { return DAY_NAMES.indexOf(name); })
+    .filter(function (day) { return day !== -1; })
+    .sort();
+  return { nights: nights, times: cleanSeatings(raw.times) };
+}
+
+/** Day of the week for "YYYY-MM-DD" (0 = Sunday), or -1 if it isn't a real date. */
+function weekdayOf(dateStr) {
+  var p = String(dateStr).split('-').map(Number);
+  var d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+  // Date quietly rolls 2026-02-31 into March; a real date survives the round trip.
+  if (isNaN(d.getTime()) || d.getUTCFullYear() !== p[0] || d.getUTCMonth() !== p[1] - 1 || d.getUTCDate() !== p[2]) {
+    return -1;
+  }
+  return d.getUTCDay();
+}
+
+/**
+ * Cleans the chef's switched-off seatings: each entry needs a real date on a
+ * dinner night that hasn't passed, and only seatings from the usual schedule
+ * count. A date listed twice is merged, and a date with nothing switched off
+ * is dropped — it's just a normal night. Returns [{date, off}] in date order.
+ */
+function cleanDinnerChanges(raw, schedule) {
+  if (!Array.isArray(raw)) return [];
+  var DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+  // A day's grace, so the script's time zone can never drop tonight's changes early.
+  var cutoff = Utilities.formatDate(new Date(Date.now() - 24 * 60 * 60 * 1000), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+
+  var offByDate = {};
+  raw.forEach(function (entry) {
+    if (!entry || typeof entry !== 'object') return;
+    var date = String(entry.date || '');
+    if (!DATE_PATTERN.test(date) || date < cutoff) return;
+    if (schedule.nights.indexOf(weekdayOf(date)) === -1) return;
+    var off = offByDate[date] || (offByDate[date] = {});
+    (Array.isArray(entry.off) ? entry.off : []).forEach(function (value) {
+      var time = String(value).trim().slice(0, 5);
+      if (schedule.times.indexOf(time) !== -1) off[time] = true;
+    });
+  });
+
+  return Object.keys(offByDate).sort()
+    .map(function (date) {
+      return { date: date, off: schedule.times.filter(function (t) { return offByDate[date][t]; }) };
+    })
+    .filter(function (entry) { return entry.off.length > 0; })
+    .slice(0, MAX_DINNER_DATES);
+}
+
+/** Shown on the page: the usual schedule, and the dates with seatings switched off. */
+function getDinnerStatus() {
+  requireAuthorizedUser();
+  var schedule = fetchDinnerSchedule();
+  return {
+    nights: schedule.nights,
+    times: schedule.times,
+    changes: cleanDinnerChanges(fetchRepoJson(DINNER_OFF_PATH).data, schedule)
+  };
+}
+
+/** Saves the switched-off seatings ([{date, off}]) to the website. */
+function publishDinnerSeatings(changes) {
+  requireAuthorizedUser();
+  var label = 'Dinner seatings';
+  try {
+    var clean = cleanDinnerChanges(changes, fetchDinnerSchedule());
+    var current = fetchRepoJson(DINNER_OFF_PATH);
+
+    if (current.data !== null && JSON.stringify(current.data) === JSON.stringify(clean)) {
+      return [{ label: label, status: 'unchanged', detail: 'Already up to date' }];
+    }
+
+    var payload = {
+      message: 'Update dinner seatings',
+      content: Utilities.base64Encode(Utilities.newBlob(JSON.stringify(clean, null, 2) + '\n').getBytes()),
+      branch: BRANCH
+    };
+    if (current.sha) {
+      payload.sha = current.sha;
+    }
+
+    var response = githubRequest(
+      '/repos/' + REPO_OWNER + '/' + REPO_NAME + '/contents/' + DINNER_OFF_PATH,
+      { method: 'put', contentType: 'application/json', payload: JSON.stringify(payload) }
+    );
+
+    if (response.code === 200 || response.code === 201) {
+      var detail = !clean.length ? 'Every dinner night has all its seatings'
+        : clean.length === 1 ? '1 date with seatings switched off'
+          : clean.length + ' dates with seatings switched off';
+      return [{ label: label, status: 'updated', detail: detail }];
+    }
+    if (response.code === 401 || response.code === 403) {
+      return [{ label: label, status: 'error', detail: 'GitHub refused the access token — it has probably expired.' }];
+    }
+    if (response.code === 409) {
+      return [{ label: label, status: 'error', detail: 'They were changed somewhere else at the same moment. Reload this page and try again.' }];
+    }
+    return [{ label: label, status: 'error', detail: 'GitHub error ' + response.code }];
+  } catch (err) {
+    return [{ label: label, status: 'error', detail: String(err.message || err) }];
+  }
 }

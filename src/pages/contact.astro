@@ -4,8 +4,36 @@ import Layout from '../layouts/Layout.astro';
 import { withBase } from '../lib/url';
 import fs from 'node:fs';
 import path from 'node:path';
+import dinnerSeatings from '../data/dinner-seatings.json';
+import dinnerSeatingsOff from '../data/dinner-seatings-off.json';
 
 const thankYouUrl = new URL(withBase('/thank-you'), Astro.site).href;
+
+// Normal dinner service: which nights, and the seatings offered on each. Edit
+// src/data/dinner-seatings.json to change them for every week. The chef
+// switches seatings off for a specific date with the Drive publish tool
+// (tools/drive-sync), which writes src/data/dinner-seatings-off.json.
+// A mistake in the schedule file stops the build, so the live site keeps its
+// last good version instead of losing its dinner times.
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DINNER = {
+	nights: dinnerSeatings.nights.map((name) => {
+		const day = DAY_NAMES.indexOf(name);
+		if (day === -1) throw new Error(`src/data/dinner-seatings.json: "${name}" isn't a day of the week.`);
+		return day;
+	}),
+	times: dinnerSeatings.times.map((time) => {
+		if (!TIME_PATTERN.test(time)) throw new Error(`src/data/dinner-seatings.json: "${time}" isn't a 24-hour time like "17:30".`);
+		return time;
+	}).sort(),
+	// { "2026-12-12": ["18:30", "18:45"], ... }
+	off: Object.fromEntries(
+		(dinnerSeatingsOff as { date: string; off: string[] }[])
+			.filter((entry) => entry && typeof entry.date === 'string' && Array.isArray(entry.off))
+			.map((entry) => [entry.date, entry.off]),
+	),
+};
 
 // Upcoming special dinners, read at build time from the same file the Drive
 // publisher writes. Past dates are dropped so a finished event never gets
@@ -199,7 +227,7 @@ function formatEventDate(dateStr: string): string {
 		</main>
 	</div>
 
-	<script>
+	<script define:vars={{ DINNER }}>
 		document.addEventListener('DOMContentLoaded', () => {
 			const dateInput = document.getElementById('reservation_date');
 			const timeSelect = document.getElementById('reservation_time');
@@ -266,18 +294,18 @@ function formatEventDate(dateStr: string): string {
 					availableTimes.push(...brunchTimes);
 				}
 
-				// Dinner (Thu, Fri, Sat)
-				if (day >= 4 && day <= 6) {
-					let h = 17, m = 0;
-					// Up to 7:45 PM (closes at 9:00pm)
-					while (h < 19 || (h === 19 && m <= 45)) {
-						const displayH = h > 12 ? h - 12 : h;
-						const mm = String(m).padStart(2, '0');
-						const timeStr = `${displayH}:${mm} PM`;
-						availableTimes.push({ val: `${h}:${mm}`, label: timeStr });
-						m += 15;
-						if (m >= 60) { m -= 60; h++; }
-					}
+				// Dinner — the usual seatings for this night, minus any the chef
+				// has switched off for this particular date.
+				let dinnerAllOff = false;
+				if (DINNER.nights.includes(day)) {
+					const off = DINNER.off[dateInput.value] || [];
+					const open = DINNER.times.filter(t => !off.includes(t));
+					dinnerAllOff = open.length === 0;
+					open.forEach(t => {
+						const [h, m] = t.split(':').map(Number);
+						const label = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+						availableTimes.push({ val: t, label });
+					});
 				}
 
 				// If selected date is today, filter out past times
@@ -292,11 +320,20 @@ function formatEventDate(dateStr: string): string {
 						if (th === currentHour && tm <= currentMin) return false;
 						return true;
 					});
-					if (availableTimes.length === 0) {
-						errorMsg.textContent = 'No available times left for today. Please select another date.';
-						errorMsg.classList.remove('hidden');
-						return;
-					}
+				}
+
+				if (availableTimes.length === 0) {
+					errorMsg.textContent = isToday
+						? 'No available times left for today. Please select another date.'
+						: 'Sorry, there are no times available online for this date. Please choose another date or call us at (250) 590-5229.';
+					errorMsg.classList.remove('hidden');
+					return;
+				}
+
+				// Brunch can still be booked; this just explains why dinner is missing.
+				if (dinnerAllOff) {
+					errorMsg.textContent = 'Dinner can\'t be booked online for this date. Please call us at (250) 590-5229 to check.';
+					errorMsg.classList.remove('hidden');
 				}
 
 				availableTimes.forEach(t => {
