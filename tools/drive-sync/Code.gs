@@ -503,10 +503,19 @@ function publishSpecialEvents(entries) {
       if (current.sha) {
         jsonPayload.sha = current.sha;
       }
-      githubRequest(
+      var listResponse = githubRequest(
         '/repos/' + REPO_OWNER + '/' + REPO_NAME + '/contents/' + EVENTS_DIR + '/events.json',
         { method: 'put', contentType: 'application/json', payload: JSON.stringify(jsonPayload) }
       );
+      // Names, dates, times and menus are all in this file, so the chef has
+      // to hear whether it saved — a change to just those touches no PDF.
+      if (listResponse.code === 200 || listResponse.code === 201) {
+        results.push({ label: 'Special events list', status: 'updated', detail: 'Names, dates, times and menus saved' });
+      } else if (listResponse.code === 401 || listResponse.code === 403) {
+        results.push({ label: 'Special events list', status: 'error', detail: 'GitHub refused the access token — it has probably expired.' });
+      } else {
+        results.push({ label: 'Special events list', status: 'error', detail: 'GitHub error ' + listResponse.code + '. Press Update Website again.' });
+      }
     }
   } catch (err) {
     results.push({ label: 'Special events list', status: 'error', detail: String(err.message || err) });
