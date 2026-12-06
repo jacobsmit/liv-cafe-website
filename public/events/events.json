@@ -1,14 +1,9 @@
 [
   {
     "fileId": "15vOB6Zcil7phgjB-1oNd82MrUemA6CDI",
-    "name": "Holiday Surf & Turf Dinner",
+    "name": "Surf & Turf Dinner- Fully booked. Waitlist only",
     "date": "2026-12-13",
-    "file": "/events/event-1.pdf",
-    "seatings": [
-      "17:30",
-      "17:45",
-      "18:00"
-    ]
+    "file": "/events/event-1.pdf"
   },
   {
     "fileId": "1bJ9USi488VBWdOMTdR0HK7S6YzmoaYGZ",
@@ -68,7 +63,6 @@
       "15:20",
       "16:40",
       "16:50",
-      "17:10",
       "17:45",
       "17:50",
       "18:00",
