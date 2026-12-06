@@ -37,12 +37,13 @@ var SPECIAL_EVENTS_FOLDER_ID = 'PASTE_SPECIAL_EVENTS_FOLDER_ID';
 var EVENTS_DIR = 'public/events';
 var MAX_SPECIAL_EVENTS = 6;
 
-// Normal dinner service. The usual nights and seatings are part of the website
-// (changed by editing DINNER_SCHEDULE_PATH, not from this tool). The chef can
-// switch seatings off on specific dates, which is saved to DINNER_OFF_PATH.
-var DINNER_SCHEDULE_PATH = 'src/data/dinner-seatings.json';
-var DINNER_OFF_PATH = 'src/data/dinner-seatings-off.json';
-var MAX_DINNER_DATES = 100;
+// Regular seatings (lunch, brunch and dinner). The usual days and times are
+// part of the website (changed by editing SCHEDULE_PATH, not from this tool).
+// The chef can switch seatings off on specific dates, which is saved to
+// SEATINGS_OFF_PATH.
+var SCHEDULE_PATH = 'src/data/seatings.json';
+var SEATINGS_OFF_PATH = 'src/data/seatings-off.json';
+var MAX_OFF_DATES = 100;
 
 // Only these Google accounts may use this tool. This only takes effect once
 // the deployment's "Execute as" is set to "User accessing the web app" —
@@ -525,7 +526,7 @@ function publishSpecialEvents(entries) {
 }
 
 // ---------------------------------------------------------------------------
-// Dinner seatings
+// Regular seatings
 // ---------------------------------------------------------------------------
 
 var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -550,17 +551,28 @@ function fetchRepoJson(repoPath) {
   return { sha: body.sha, data: JSON.parse(content) };
 }
 
-/** The website's usual dinner nights (0 = Sunday … 6 = Saturday) and seatings ("HH:MM"). */
-function fetchDinnerSchedule() {
-  var raw = fetchRepoJson(DINNER_SCHEDULE_PATH).data;
-  if (!raw || !Array.isArray(raw.nights) || !Array.isArray(raw.times)) {
-    throw new Error('The website has no dinner schedule (' + DINNER_SCHEDULE_PATH + ').');
+/**
+ * The website's regular seatings for each day of the week, Sunday first, each
+ * day's services earliest first: [[{service: 'Brunch', times: ['09:30', …]}], [], …].
+ */
+function fetchSchedule() {
+  var raw = fetchRepoJson(SCHEDULE_PATH).data;
+  if (!Array.isArray(raw)) {
+    throw new Error('The website has no seating schedule (' + SCHEDULE_PATH + ').');
   }
-  var nights = raw.nights
-    .map(function (name) { return DAY_NAMES.indexOf(name); })
-    .filter(function (day) { return day !== -1; })
-    .sort();
-  return { nights: nights, times: cleanSeatings(raw.times) };
+  return DAY_NAMES.map(function (name) {
+    return raw
+      .filter(function (s) { return s && Array.isArray(s.days) && s.days.indexOf(name) !== -1; })
+      .map(function (s) { return { service: String(s.service || ''), times: cleanSeatings(s.times) }; })
+      .filter(function (s) { return s.times.length > 0; })
+      .sort(function (a, b) { return a.times[0] < b.times[0] ? -1 : a.times[0] > b.times[0] ? 1 : 0; });
+  });
+}
+
+/** Every regular seating on a day of the week (-1 = not a real date: none), in order. */
+function timesOn(schedule, day) {
+  if (day === -1) return [];
+  return [].concat.apply([], schedule[day].map(function (s) { return s.times; })).sort();
 }
 
 /** Day of the week for "YYYY-MM-DD" (0 = Sunday), or -1 if it isn't a real date. */
@@ -575,15 +587,16 @@ function weekdayOf(dateStr) {
 }
 
 /**
- * Cleans the chef's switched-off seatings: each entry needs a real date on a
- * dinner night that hasn't passed, and only seatings from the usual schedule
- * count. A date listed twice is merged, and a date with nothing switched off
- * is dropped — it's just a normal night. Returns [{date, off}] in date order.
+ * Cleans the chef's switched-off seatings: each entry needs a real date that
+ * hasn't passed and that the restaurant is open, and only that day's regular
+ * seatings count. A date listed twice is merged, and a date with nothing
+ * switched off is dropped — it's just a normal day. Returns [{date, off}] in
+ * date order.
  */
-function cleanDinnerChanges(raw, schedule) {
+function cleanOffChanges(raw, schedule) {
   if (!Array.isArray(raw)) return [];
   var DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-  // A day's grace, so the script's time zone can never drop tonight's changes early.
+  // A day's grace, so the script's time zone can never drop today's changes early.
   var cutoff = Utilities.formatDate(new Date(Date.now() - 24 * 60 * 60 * 1000), Session.getScriptTimeZone(), 'yyyy-MM-dd');
 
   var offByDate = {};
@@ -591,61 +604,61 @@ function cleanDinnerChanges(raw, schedule) {
     if (!entry || typeof entry !== 'object') return;
     var date = String(entry.date || '');
     if (!DATE_PATTERN.test(date) || date < cutoff) return;
-    if (schedule.nights.indexOf(weekdayOf(date)) === -1) return;
+    var times = timesOn(schedule, weekdayOf(date));
+    if (!times.length) return;
     var off = offByDate[date] || (offByDate[date] = {});
     (Array.isArray(entry.off) ? entry.off : []).forEach(function (value) {
       var time = String(value).trim().slice(0, 5);
-      if (schedule.times.indexOf(time) !== -1) off[time] = true;
+      if (times.indexOf(time) !== -1) off[time] = true;
     });
   });
 
   return Object.keys(offByDate).sort()
     .map(function (date) {
-      return { date: date, off: schedule.times.filter(function (t) { return offByDate[date][t]; }) };
+      return { date: date, off: timesOn(schedule, weekdayOf(date)).filter(function (t) { return offByDate[date][t]; }) };
     })
     .filter(function (entry) { return entry.off.length > 0; })
-    .slice(0, MAX_DINNER_DATES);
+    .slice(0, MAX_OFF_DATES);
 }
 
 /**
- * Shown on the page: the usual schedule, the dates with seatings switched off,
- * and which version of the saved list that was (the page sends it back when
- * publishing).
+ * Shown on the page: the regular seatings for each day of the week, the dates
+ * with seatings switched off, and which version of the saved list that was
+ * (the page sends it back when publishing).
  */
-function getDinnerStatus() {
+function getSeatingStatus() {
   requireAuthorizedUser();
-  var schedule = fetchDinnerSchedule();
-  var saved = fetchRepoJson(DINNER_OFF_PATH);
+  var schedule = fetchSchedule();
+  var saved = fetchRepoJson(SEATINGS_OFF_PATH);
   return {
-    nights: schedule.nights,
-    times: schedule.times,
-    changes: cleanDinnerChanges(saved.data, schedule),
+    days: schedule,
+    changes: cleanOffChanges(saved.data, schedule),
     version: saved.sha
   };
 }
 
 /**
  * Saves the switched-off seatings ([{date, off}]) to the website. `version` is
- * the one getDinnerStatus gave the page. If the list has been saved from
+ * the one getSeatingStatus gave the page. If the list has been saved from
  * somewhere else since, nothing is changed — otherwise a page left open on
  * another device would quietly undo those changes.
  */
-function publishDinnerSeatings(changes, version) {
+function publishSeatings(changes, version) {
   requireAuthorizedUser();
-  var label = 'Dinner seatings';
+  var label = 'Seatings';
   try {
-    var clean = cleanDinnerChanges(changes, fetchDinnerSchedule());
-    var current = fetchRepoJson(DINNER_OFF_PATH);
+    var clean = cleanOffChanges(changes, fetchSchedule());
+    var current = fetchRepoJson(SEATINGS_OFF_PATH);
 
     if (current.data !== null && JSON.stringify(current.data) === JSON.stringify(clean)) {
       return [{ label: label, status: 'unchanged', detail: 'Already up to date' }];
     }
     if ((current.sha || null) !== (version || null)) {
-      return [{ label: label, status: 'error', detail: 'They were changed on another device or tab after this page was opened, so this change wasn’t saved. Dinner Seatings above now shows the latest — make the change again there.' }];
+      return [{ label: label, status: 'error', detail: 'They were changed on another device or tab after this page was opened, so this change wasn’t saved. The list above now shows the latest — make the change again there.' }];
     }
 
     var payload = {
-      message: 'Update dinner seatings',
+      message: 'Update seatings',
       content: Utilities.base64Encode(Utilities.newBlob(JSON.stringify(clean, null, 2) + '\n').getBytes()),
       branch: BRANCH
     };
@@ -654,12 +667,12 @@ function publishDinnerSeatings(changes, version) {
     }
 
     var response = githubRequest(
-      '/repos/' + REPO_OWNER + '/' + REPO_NAME + '/contents/' + DINNER_OFF_PATH,
+      '/repos/' + REPO_OWNER + '/' + REPO_NAME + '/contents/' + SEATINGS_OFF_PATH,
       { method: 'put', contentType: 'application/json', payload: JSON.stringify(payload) }
     );
 
     if (response.code === 200 || response.code === 201) {
-      var detail = !clean.length ? 'Every dinner night has all its seatings'
+      var detail = !clean.length ? 'No seatings switched off'
         : clean.length === 1 ? '1 date with seatings switched off'
           : clean.length + ' dates with seatings switched off';
       return [{ label: label, status: 'updated', detail: detail }];

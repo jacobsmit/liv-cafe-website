@@ -4,32 +4,55 @@ import Layout from '../layouts/Layout.astro';
 import { withBase } from '../lib/url';
 import fs from 'node:fs';
 import path from 'node:path';
-import dinnerSeatings from '../data/dinner-seatings.json';
-import dinnerSeatingsOff from '../data/dinner-seatings-off.json';
+import seatings from '../data/seatings.json';
+import seatingsOff from '../data/seatings-off.json';
 
 const thankYouUrl = new URL(withBase('/thank-you'), Astro.site).href;
 
-// Normal dinner service: which nights, and the seatings offered on each. Edit
-// src/data/dinner-seatings.json to change them for every week. The chef
-// switches seatings off for a specific date with the Drive publish tool
-// (tools/drive-sync), which writes src/data/dinner-seatings-off.json.
+// Regular seatings: each service (lunch, brunch, dinner), the days it runs and
+// its times. Edit src/data/seatings.json to change them for every week. The
+// chef switches seatings off on specific dates with the Drive publish tool
+// (tools/drive-sync), which writes src/data/seatings-off.json.
 // A mistake in the schedule file stops the build, so the live site keeps its
-// last good version instead of losing its dinner times.
+// last good version instead of losing its times.
+const SCHEDULE_FILE = 'src/data/seatings.json';
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DINNER = {
-	nights: dinnerSeatings.nights.map((name) => {
-		const day = DAY_NAMES.indexOf(name);
-		if (day === -1) throw new Error(`src/data/dinner-seatings.json: "${name}" isn't a day of the week.`);
-		return day;
-	}),
-	times: dinnerSeatings.times.map((time) => {
-		if (!TIME_PATTERN.test(time)) throw new Error(`src/data/dinner-seatings.json: "${time}" isn't a 24-hour time like "17:30".`);
-		return time;
-	}).sort(),
-	// { "2026-12-12": ["18:30", "18:45"], ... }
+const services = seatings.map(({ service, days, times }) => {
+	if (typeof service !== 'string' || !service.trim()) throw new Error(`${SCHEDULE_FILE}: every service needs a name.`);
+	if (!times.length) throw new Error(`${SCHEDULE_FILE}: ${service} has no times.`);
+	return {
+		service,
+		days: days.map((name) => {
+			const day = DAY_NAMES.indexOf(name);
+			if (day === -1) throw new Error(`${SCHEDULE_FILE}: "${name}" isn't a day of the week.`);
+			return day;
+		}),
+		times: times.map((time) => {
+			if (!TIME_PATTERN.test(time)) throw new Error(`${SCHEDULE_FILE}: "${time}" isn't a 24-hour time like "17:30".`);
+			return time;
+		}).sort(),
+	};
+});
+// Each day of the week (Sunday first): its services, earliest first.
+const servicesByDay = DAY_NAMES.map((dayName, day) => {
+	const open = services
+		.filter((s) => s.days.includes(day))
+		.map(({ service, times }) => ({ service, times }))
+		.sort((a, b) => a.times[0].localeCompare(b.times[0]));
+	// A time in two services on one day would make a switched-off time ambiguous.
+	const all = open.flatMap((s) => s.times);
+	const twice = all.find((t, i) => all.indexOf(t) !== i);
+	if (twice) throw new Error(`${SCHEDULE_FILE}: ${twice} is in two services on ${dayName}s.`);
+	return open;
+});
+const closedDays = DAY_NAMES.filter((_, day) => !servicesByDay[day].length).map((name) => name + 's');
+const SEATINGS = {
+	days: servicesByDay,
+	closed: `Sorry, we are closed on ${closedDays.length > 1 ? closedDays.slice(0, -1).join(', ') + ' and ' + closedDays.at(-1) : closedDays[0]}.`,
+	// { "2026-12-12": ["11:15", "18:30"], ... }
 	off: Object.fromEntries(
-		(dinnerSeatingsOff as { date: string; off: string[] }[])
+		(seatingsOff as { date: string; off: string[] }[])
 			.filter((entry) => entry && typeof entry.date === 'string' && Array.isArray(entry.off))
 			.map((entry) => [entry.date, entry.off]),
 	),
@@ -227,7 +250,7 @@ function formatEventDate(dateStr: string): string {
 		</main>
 	</div>
 
-	<script define:vars={{ DINNER }}>
+	<script define:vars={{ SEATINGS }}>
 		document.addEventListener('DOMContentLoaded', () => {
 			const dateInput = document.getElementById('reservation_date');
 			const timeSelect = document.getElementById('reservation_time');
@@ -254,59 +277,29 @@ function formatEventDate(dateStr: string): string {
 				const [year, month, dayStr] = dateInput.value.split('-');
 				const selectedDate = new Date(year, month - 1, dayStr);
 				const day = selectedDate.getDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
+				const services = SEATINGS.days[day];
 
-				if (day === 1 || day === 2) {
-					errorMsg.textContent = 'Sorry, we are closed on Mondays and Tuesdays.';
+				if (services && !services.length) {
+					errorMsg.textContent = SEATINGS.closed;
 					errorMsg.classList.remove('hidden');
 					return;
 				}
 
+				// The day's regular seatings, minus any the chef has switched off
+				// for this particular date.
+				const off = SEATINGS.off[dateInput.value] || [];
 				let availableTimes = [];
-
-				// Brunch/Lunch (Wed-Sun) — fixed slot lists, not evenly spaced
-				const weekendBrunchTimes = [
-					{ val: '9:30', label: '9:30 AM' },
-					{ val: '9:45', label: '9:45 AM' },
-					{ val: '10:00', label: '10:00 AM' },
-					{ val: '11:15', label: '11:15 AM' },
-					{ val: '11:30', label: '11:30 AM' },
-					{ val: '11:45', label: '11:45 AM' },
-					{ val: '13:00', label: '1:00 PM' },
-					{ val: '13:15', label: '1:15 PM' },
-					{ val: '13:30', label: '1:30 PM' },
-				];
-				const weekdayBrunchTimes = [
-					{ val: '10:00', label: '10:00 AM' },
-					{ val: '10:15', label: '10:15 AM' },
-					{ val: '10:30', label: '10:30 AM' },
-					{ val: '10:45', label: '10:45 AM' },
-					{ val: '11:00', label: '11:00 AM' },
-					{ val: '11:15', label: '11:15 AM' },
-					{ val: '11:30', label: '11:30 AM' },
-					{ val: '11:45', label: '11:45 AM' },
-					{ val: '13:00', label: '1:00 PM' },
-					{ val: '13:15', label: '1:15 PM' },
-					{ val: '13:30', label: '1:30 PM' },
-				];
-
-				if (day >= 3 || day === 0) {
-					const brunchTimes = (day === 0 || day === 6) ? weekendBrunchTimes : weekdayBrunchTimes;
-					availableTimes.push(...brunchTimes);
-				}
-
-				// Dinner — the usual seatings for this night, minus any the chef
-				// has switched off for this particular date.
-				let dinnerAllOff = false;
-				if (DINNER.nights.includes(day)) {
-					const off = DINNER.off[dateInput.value] || [];
-					const open = DINNER.times.filter(t => !off.includes(t));
-					dinnerAllOff = open.length === 0;
+				const allOff = []; // services with every seating switched off on this date
+				(services || []).forEach(({ service, times }) => {
+					const open = times.filter(t => !off.includes(t));
+					if (!open.length) allOff.push(allOff.length ? service.toLowerCase() : service);
 					open.forEach(t => {
 						const [h, m] = t.split(':').map(Number);
 						const label = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 						availableTimes.push({ val: t, label });
 					});
-				}
+				});
+				availableTimes.sort((a, b) => a.val.localeCompare(b.val));
 
 				// If selected date is today, filter out past times
 				const isToday = dateInput.value === `${yyyy}-${mm}-${dd}`;
@@ -330,9 +323,10 @@ function formatEventDate(dateStr: string): string {
 					return;
 				}
 
-				// Brunch can still be booked; this just explains why dinner is missing.
-				if (dinnerAllOff) {
-					errorMsg.textContent = 'Dinner can\'t be booked online for this date. Please call us at (250) 590-5229 to check.';
+				// Other times can still be booked; this just explains why a service is missing.
+				if (allOff.length) {
+					const names = allOff.length > 1 ? allOff.slice(0, -1).join(', ') + ' and ' + allOff[allOff.length - 1] : allOff[0];
+					errorMsg.textContent = `${names} can't be booked online for this date. Please call us at (250) 590-5229 to check.`;
 					errorMsg.classList.remove('hidden');
 				}
 
