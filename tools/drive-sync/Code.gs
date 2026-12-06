@@ -607,19 +607,30 @@ function cleanDinnerChanges(raw, schedule) {
     .slice(0, MAX_DINNER_DATES);
 }
 
-/** Shown on the page: the usual schedule, and the dates with seatings switched off. */
+/**
+ * Shown on the page: the usual schedule, the dates with seatings switched off,
+ * and which version of the saved list that was (the page sends it back when
+ * publishing).
+ */
 function getDinnerStatus() {
   requireAuthorizedUser();
   var schedule = fetchDinnerSchedule();
+  var saved = fetchRepoJson(DINNER_OFF_PATH);
   return {
     nights: schedule.nights,
     times: schedule.times,
-    changes: cleanDinnerChanges(fetchRepoJson(DINNER_OFF_PATH).data, schedule)
+    changes: cleanDinnerChanges(saved.data, schedule),
+    version: saved.sha
   };
 }
 
-/** Saves the switched-off seatings ([{date, off}]) to the website. */
-function publishDinnerSeatings(changes) {
+/**
+ * Saves the switched-off seatings ([{date, off}]) to the website. `version` is
+ * the one getDinnerStatus gave the page. If the list has been saved from
+ * somewhere else since, nothing is changed — otherwise a page left open on
+ * another device would quietly undo those changes.
+ */
+function publishDinnerSeatings(changes, version) {
   requireAuthorizedUser();
   var label = 'Dinner seatings';
   try {
@@ -628,6 +639,9 @@ function publishDinnerSeatings(changes) {
 
     if (current.data !== null && JSON.stringify(current.data) === JSON.stringify(clean)) {
       return [{ label: label, status: 'unchanged', detail: 'Already up to date' }];
+    }
+    if ((current.sha || null) !== (version || null)) {
+      return [{ label: label, status: 'error', detail: 'They were changed on another device or tab after this page was opened, so this change wasn’t saved. Dinner Seatings above now shows the latest — make the change again there.' }];
     }
 
     var payload = {

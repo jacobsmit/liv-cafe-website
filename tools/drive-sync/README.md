@@ -47,7 +47,8 @@ are asked to call about dinner.
 
 The usual nights and seatings live in the website, in
 `src/data/dinner-seatings.json` — edit that file to change them for every
-week (the publish page picks the change up on its own). The chef's
+week (the publish page picks the change up on its own). Mondays and Tuesdays
+stay closed on the Reservations page whatever that file says. The chef's
 switched-off seatings are saved to `src/data/dinner-seatings-off.json`; leave
 that one to the publish page.
 
@@ -205,6 +206,7 @@ doesn't surprise anyone.
 | Wrong menu updated | The PDF went into the wrong folder. Move it and publish again. |
 | "Not authorized. Signed in as: ..." | Their Google account isn't in `ALLOWED_EMAILS` in `Code.gs` — add it (using the exact email shown), or they're signed into the wrong Google account in their browser. |
 | "Couldn't load the dinner seatings" | The script couldn't read `src/data/dinner-seatings.json` from GitHub. Publishing still works for menus and events, and the website's dinner times are left as they are. |
+| Dinner seatings "were changed on another device or tab after this page was opened" | Someone saved dinner seatings from another copy of the publish page since this one was opened, so nothing was changed. The Dinner Seatings section has already refreshed to show their changes; make the change again there. |
 
 Every failure results in "the update didn't happen, and someone was told" — never
 a broken website.

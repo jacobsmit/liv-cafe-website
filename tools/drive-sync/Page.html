@@ -683,6 +683,7 @@
     var attempted = false;     // Missing name/date only show as errors after a first try.
     var savedSnapshot = null;  // What's on the website, to spot unsaved edits.
     var savedDinnerSnapshot = null;
+    var dinnerVersion = null;  // Which saved version of the dinner changes this page loaded.
     var dinner = null;         // The usual schedule: {nights: [4, 5, 6], times: ['17:00', …]}
 
     // ---------------------------------------------------------------------
@@ -1318,6 +1319,7 @@
     function renderDinnerStatus(status) {
       dinnerState = 'ready';
       dinner = { nights: status.nights, times: status.times };
+      dinnerVersion = status.version || null;
       var today = dateString(new Date());
       var times = dinner.times;
       var usual = dinner.nights.length && times.length
@@ -1535,6 +1537,7 @@
 
     function renderResults(results, notes) {
       var anyUpdated = results.some(function (r) { return r.status === 'updated'; });
+      var anyFailed = results.some(function (r) { return r.status === 'error'; });
 
       resultsEl.innerHTML =
         results.map(function (r) {
@@ -1549,7 +1552,9 @@
         notes.map(function (note) { return '<div class="note">' + escapeHtml(note) + '</div>'; }).join('') +
         (anyUpdated
           ? '<div class="note">Changes sent. The website will show them in about 2 minutes.</div>'
-          : '<div class="note">No changes were needed &mdash; the website already has everything above.</div>');
+          // After a ✗ the row above says what went wrong; "no changes needed" would contradict it.
+          : anyFailed ? ''
+            : '<div class="note">No changes were needed &mdash; the website already has everything above.</div>');
 
       publishing = false;
       button.textContent = 'Update Website';
@@ -1609,10 +1614,12 @@
       } else {
         notes.push('Special events were left as they are, because the folder couldn’t be read.');
       }
-      if (dinnerState === 'ready') {
-        steps.push({ fn: 'publishDinnerSeatings', args: [collectDinnerChanges()] });
-      } else {
+      if (dinnerState !== 'ready') {
         notes.push('Dinner seatings were left as they are, because they couldn’t be loaded.');
+      } else if (dinnerSnapshot() !== savedDinnerSnapshot) {
+        // Only when changed on this page, so one left open since this morning
+        // can't put back seatings switched off on another device today.
+        steps.push({ fn: 'publishDinnerSeatings', args: [collectDinnerChanges(), dinnerVersion] });
       }
 
       publishing = true;
