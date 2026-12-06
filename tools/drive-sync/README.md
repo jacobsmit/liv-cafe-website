@@ -1,4 +1,4 @@
-# Menu & special events publisher (Google Drive → website)
+# Menu, special events & dinner seatings publisher (Google Drive → website)
 
 Lets the chef update menus and upcoming special-event dinners by dropping
 PDFs into Google Drive folders and pressing a button — no GitHub account, no
@@ -36,6 +36,21 @@ booking or order. An event with no times books as a single choice.
 **Limits:** up to 40 times and 30 menu items per event. The publish page
 checks for mistakes (a missing name or date, a price that isn't a number, an
 item listed twice) and won't publish until they're fixed.
+
+**How dinner seatings work:** the Reservations page offers the same dinner
+seatings every Thursday, Friday and Saturday. On the publish page the chef can
+switch seatings off for a specific date — when a night is full, or the
+restaurant is closed — and guests can't pick them for that date. Every other
+date keeps all its seatings, and past dates drop off by themselves. If every
+dinner seating on a date is off, guests can still book brunch that day and
+are asked to call about dinner.
+
+The usual nights and seatings live in the website, in
+`src/data/dinner-seatings.json` — edit that file to change them for every
+week (the publish page picks the change up on its own). Mondays and Tuesdays
+stay closed on the Reservations page whatever that file says. The chef's
+switched-off seatings are saved to `src/data/dinner-seatings-off.json`; leave
+that one to the publish page.
 
 ---
 
@@ -148,6 +163,12 @@ a different URL, and the chef's bookmark keeps pointing at the old version.
 > guests reserve a seat or order takeout, and any times or menu items. The
 > "On the website" line under it shows how it will read to guests. Then press
 > **Update Website**.
+>
+> **To switch off dinner seatings on a date:** open the bookmark, scroll to
+> **Dinner Seatings**, press **+ Change a dinner date** and pick the date. Tap
+> each seating guests shouldn't book (it gets crossed out), or press **Switch
+> off all dinner**. Then press **Update Website**. To undo, tap a seating again
+> or press **Turn all back on**, then **Update Website**.
 
 ---
 
@@ -184,6 +205,8 @@ doesn't surprise anyone.
 | "GitHub refused the access token" | Token expired or was revoked — see Yearly upkeep. |
 | Wrong menu updated | The PDF went into the wrong folder. Move it and publish again. |
 | "Not authorized. Signed in as: ..." | Their Google account isn't in `ALLOWED_EMAILS` in `Code.gs` — add it (using the exact email shown), or they're signed into the wrong Google account in their browser. |
+| "Couldn't load the dinner seatings" | The script couldn't read `src/data/dinner-seatings.json` from GitHub. Publishing still works for menus and events, and the website's dinner times are left as they are. |
+| Dinner seatings "were changed on another device or tab after this page was opened" | Someone saved dinner seatings from another copy of the publish page since this one was opened, so nothing was changed. The Dinner Seatings section has already refreshed to show their changes; make the change again there. |
 
 Every failure results in "the update didn't happen, and someone was told" — never
 a broken website.

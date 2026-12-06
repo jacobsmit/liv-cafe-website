@@ -99,7 +99,8 @@
     }
 
     .menu .label,
-    .event .label {
+    .event .label,
+    .dinner-date .label {
       font-weight: 700;
       color: #18181b;
       word-break: break-word;
@@ -564,6 +565,58 @@
       color: #9a3412;
     }
 
+    /* ----- Dinner seatings: one card per date with seatings switched off ----- */
+
+    .dinner-date {
+      border: 1px solid #e4e4e7;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 16px;
+      background: #fafafa;
+      scroll-margin-top: 16px;
+    }
+
+    .dinner-date.just-added {
+      animation: just-added 2.5s ease-out;
+    }
+
+    @keyframes just-added {
+      0%, 40% {
+        border-color: #f97316;
+        box-shadow: 0 0 0 3px #fed7aa;
+      }
+    }
+
+    .seats {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .seat {
+      padding: 9px 4px;
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #18181b;
+      background: #fff;
+      border: 1px solid #d4d4d8;
+      border-radius: 6px;
+    }
+
+    .seat:hover {
+      border-color: #f97316;
+    }
+
+    .seat.off {
+      font-weight: 400;
+      color: #a1a1aa;
+      background: #f4f4f5;
+      border-style: dashed;
+      text-decoration: line-through;
+    }
+
     @media (max-width: 420px) {
       .kind {
         grid-template-columns: 1fr;
@@ -590,6 +643,13 @@
     </p>
     <div id="event-status">Checking the Special Events folder&hellip;</div>
 
+    <h2>Dinner Seatings</h2>
+    <p class="intro">
+      Switch off normal dinner seatings on a specific date — when a night is full, or you're closed.
+      Guests can't pick them on the Reservations page. Every other date keeps all its seatings.
+    </p>
+    <div id="dinner-status">Checking dinner seatings&hellip;</div>
+
     <div class="publish-bar">
       <div id="bar-msg" hidden></div>
       <button id="publish" type="button" disabled>Update Website</button>
@@ -602,22 +662,29 @@
     // These match the limits Code.gs enforces when it saves.
     var MAX_TIMES = 40;
     var MAX_ITEMS = 30;
+    var MAX_DINNER_DATES = 100;
     var TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+    var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
     var statusEl = document.getElementById('status');
     var eventStatusEl = document.getElementById('event-status');
+    var dinnerStatusEl = document.getElementById('dinner-status');
     var resultsEl = document.getElementById('results');
     var barMsgEl = document.getElementById('bar-msg');
     var button = document.getElementById('publish');
 
-    // 'loading' | 'ready' | 'failed'. The button stays off while either is
-    // loading: publishing before the events have loaded would send an empty
-    // list and take every event off the website.
+    // 'loading' | 'ready' | 'failed'. The button stays off while any of them
+    // is loading: publishing before the events have loaded would send an empty
+    // list and take every event off the website (and the same for dinner).
     var menusState = 'loading';
     var eventsState = 'loading';
+    var dinnerState = 'loading';
     var publishing = false;
     var attempted = false;     // Missing name/date only show as errors after a first try.
     var savedSnapshot = null;  // What's on the website, to spot unsaved edits.
+    var savedDinnerSnapshot = null;
+    var dinnerVersion = null;  // Which saved version of the dinner changes this page loaded.
+    var dinner = null;         // The usual schedule: {nights: [4, 5, 6], times: ['17:00', …]}
 
     // ---------------------------------------------------------------------
     // Small helpers
@@ -656,9 +723,18 @@
       return (h % 12 || 12) + ':' + hhmm.slice(3, 5) + ' ' + (h < 12 ? 'am' : 'pm');
     }
 
-    function listTimes(times) {
-      var labels = times.map(formatTime);
-      return labels.length > 1 ? labels.slice(0, -1).join(', ') + ' or ' + labels[labels.length - 1] : labels[0];
+    /** "a", "a or b", "a, b or c" — or with "and". */
+    function listWords(words, conj) {
+      return words.length > 1 ? words.slice(0, -1).join(', ') + ' ' + (conj || 'or') + ' ' + words[words.length - 1] : words[0];
+    }
+
+    function listTimes(times, conj) {
+      return listWords(times.map(formatTime), conj);
+    }
+
+    function weekday(dateStr) {
+      var p = dateStr.split('-').map(Number);
+      return new Date(p[0], p[1] - 1, p[2]).getDay();
     }
 
     function longDate(dateStr) {
@@ -911,7 +987,9 @@
     }
 
     function isDirty() {
-      return eventsState === 'ready' && savedSnapshot !== null && snapshot() !== savedSnapshot;
+      var eventsDirty = eventsState === 'ready' && savedSnapshot !== null && snapshot() !== savedSnapshot;
+      var dinnerDirty = dinnerState === 'ready' && savedDinnerSnapshot !== null && dinnerSnapshot() !== savedDinnerSnapshot;
+      return eventsDirty || dinnerDirty;
     }
 
     // ---------------------------------------------------------------------
@@ -1039,12 +1117,12 @@
     }
 
     function refreshBar() {
-      var errorCount = attempted ? eventStatusEl.querySelectorAll('.event.has-error').length : 0;
+      var errorCount = attempted ? document.querySelectorAll('.has-error').length : 0;
       if (errorCount) {
         barMsgEl.className = 'bad';
         barMsgEl.textContent = errorCount === 1
-          ? 'One event needs fixing — see the red box above.'
-          : errorCount + ' events need fixing — see the red boxes above.';
+          ? 'One thing needs fixing — see the red box above.'
+          : errorCount + ' things need fixing — see the red boxes above.';
         barMsgEl.hidden = false;
       } else if (isDirty() && !publishing) {
         barMsgEl.className = '';
@@ -1056,14 +1134,15 @@
     }
 
     function refreshAll() {
+      refreshDinner();
       var allRows = rows();
       allRows.forEach(function (row) { refreshRow(row, allRows); });
       refreshBar();
     }
 
     function updateButton() {
-      var loading = menusState === 'loading' || eventsState === 'loading';
-      var nothingLoaded = menusState === 'failed' && eventsState === 'failed';
+      var loading = menusState === 'loading' || eventsState === 'loading' || dinnerState === 'loading';
+      var nothingLoaded = menusState === 'failed' && eventsState === 'failed' && dinnerState === 'failed';
       button.disabled = publishing || loading || nothingLoaded;
     }
 
@@ -1228,6 +1307,222 @@
       }
     });
 
+    // ---------------------------------------------------------------------
+    // Dinner seatings
+    // ---------------------------------------------------------------------
+
+    /** "Thursdays, Fridays and Saturdays" */
+    function nightsText() {
+      return listWords(dinner.nights.map(function (d) { return DAY_NAMES[d] + 's'; }), 'and');
+    }
+
+    function renderDinnerStatus(status) {
+      dinnerState = 'ready';
+      dinner = { nights: status.nights, times: status.times };
+      dinnerVersion = status.version || null;
+      var today = dateString(new Date());
+      var times = dinner.times;
+      var usual = dinner.nights.length && times.length
+        ? 'Usual dinner seatings: ' + nightsText() + ', ' + formatTime(times[0]) + ' to ' +
+          formatTime(times[times.length - 1]) + ' (' + times.length + (times.length === 1 ? ' seating' : ' seatings') + ').'
+        : 'The website has no regular dinner seatings at the moment.';
+
+      dinnerStatusEl.innerHTML =
+        '<p class="hint">' + escapeHtml(usual) + ' To change them for every week, ask whoever looks after the website.</p>' +
+        // Dates that have passed aren't shown, so they drop off the website's list on the next publish.
+        '<div class="dinner-list">' + status.changes
+          .filter(function (change) { return change.date >= today; })
+          .sort(byDate)
+          .map(dinnerDateHtml).join('') + '</div>' +
+        '<div class="empty-line dinner-empty">No changes — every dinner night has all its seatings.</div>' +
+        '<div class="tools"><button type="button" class="link dd-open">+ Change a dinner date</button></div>' +
+        '<div class="panel dd-panel" hidden>' +
+        '<label>Date <input type="date" class="dd-new-date" min="' + today + '" /></label>' +
+        '<button type="button" class="small dd-add">Add</button>' +
+        '<button type="button" class="link quiet dd-close">Done</button>' +
+        '</div>' +
+        '<div class="problems dd-problems" hidden></div>' +
+        '<div class="flash" aria-live="polite"></div>';
+
+      savedDinnerSnapshot = dinnerSnapshot();
+      refreshAll();
+      updateButton();
+    }
+
+    function dinnerFailed(err) {
+      dinnerState = 'failed';
+      dinnerStatusEl.innerHTML = '<div class="load-error">Couldn\'t load the dinner seatings: ' +
+        escapeHtml(err.message || err) + '. The website\'s dinner times are safe — they won\'t be ' +
+        'changed. Reload the page to try again.</div>';
+      updateButton();
+    }
+
+    function dinnerDateHtml(change) {
+      var off = {};
+      (change.off || []).forEach(function (t) { off[t] = true; });
+      return '<div class="dinner-date" data-date="' + escapeHtml(change.date) + '">' +
+        '<div class="label">' + escapeHtml(longDate(change.date)) + '</div>' +
+        '<div class="hint">Tap a seating to switch it off. Tap it again to turn it back on.</div>' +
+        '<div class="seats" role="group" aria-label="Seatings to switch off">' + dinner.times.map(function (t) {
+          return '<button type="button" class="seat' + (off[t] ? ' off' : '') + '" data-time="' + t + '">' +
+            formatTime(t) + '</button>';
+        }).join('') + '</div>' +
+        '<div class="tools">' +
+        '<button type="button" class="link dd-all-off">Switch off all dinner</button>' +
+        '<button type="button" class="link quiet dd-all-on">Turn all back on</button>' +
+        '</div>' +
+        '<div class="problems" hidden></div>' +
+        '<div class="preview"></div>' +
+        '</div>';
+    }
+
+    function dinnerCards() {
+      return Array.prototype.slice.call(dinnerStatusEl.querySelectorAll('.dinner-date'));
+    }
+
+    function cardOffTimes(card) {
+      return each(card.querySelectorAll('.seat.off'), function (seat) { return seat.getAttribute('data-time'); });
+    }
+
+    /**
+     * What gets sent to Code.gs: the dates with anything switched off, in date
+     * order. A date with every seating back on is left out — it's a normal night.
+     */
+    function collectDinnerChanges() {
+      return dinnerCards()
+        .map(function (card) { return { date: card.getAttribute('data-date'), off: cardOffTimes(card) }; })
+        .filter(function (change) { return change.off.length > 0; })
+        .sort(byDate);
+    }
+
+    function dinnerSnapshot() {
+      return JSON.stringify(collectDinnerChanges());
+    }
+
+    function refreshDinner() {
+      if (dinnerState !== 'ready') return;
+      var yearAway = new Date();
+      yearAway.setFullYear(yearAway.getFullYear() + 1);
+      var cards = dinnerCards();
+      dinnerStatusEl.querySelector('.dinner-empty').hidden = cards.length > 0;
+
+      cards.forEach(function (card) {
+        var off = cardOffTimes(card);
+        var open = dinner.times.filter(function (t) { return off.indexOf(t) === -1; });
+        var total = dinner.times.length;
+
+        each(card.querySelectorAll('.seat'), function (seat) {
+          seat.setAttribute('aria-pressed', seat.classList.contains('off') ? 'true' : 'false');
+        });
+        card.querySelector('.dd-all-off').hidden = !open.length;
+        card.querySelector('.dd-all-on').hidden = !off.length;
+
+        var preview;
+        if (!off.length) {
+          preview = 'Nothing switched off, so all ' + total + ' seatings can be booked. ' +
+            'Tap the ones guests shouldn’t book.';
+        } else if (!open.length) {
+          preview = '<b>No dinner seatings</b> can be booked. Guests who pick this date are asked to call.';
+        } else if (off.length <= open.length) {
+          preview = open.length + ' of ' + total + ' seatings can be booked &middot; ' +
+            escapeHtml(listTimes(off, 'and')) + ' switched off';
+        } else {
+          preview = 'Only ' + escapeHtml(listTimes(open, 'and')) + ' can be booked';
+        }
+        card.querySelector('.preview').innerHTML = 'On the website: ' + preview;
+
+        var farOff = card.getAttribute('data-date') > dateString(yearAway);
+        var box = card.querySelector('.problems');
+        box.hidden = !farOff;
+        box.innerHTML = farOff ? '<ul><li class="warn">This date is more than a year away — is the year right?</li></ul>' : '';
+      });
+
+      // Like an unadded time on an event: easy to miss, and it would quietly not publish.
+      var panel = dinnerStatusEl.querySelector('.dd-panel');
+      var pending = attempted && !panel.hidden && !!panel.querySelector('.dd-new-date').value;
+      var pendingBox = dinnerStatusEl.querySelector('.dd-problems');
+      pendingBox.hidden = !pending;
+      pendingBox.classList.toggle('has-error', pending);
+      pendingBox.innerHTML = pending ? '<ul><li class="err">You picked a date but didn’t press Add.</li></ul>' : '';
+    }
+
+    function closeDinnerPanel() {
+      var panel = dinnerStatusEl.querySelector('.dd-panel');
+      panel.hidden = true;
+      panel.querySelector('.dd-new-date').value = '';
+    }
+
+    /** Adds the picked date as a card with every seating on, or points to its card if it's already there. */
+    function addDinnerDate() {
+      var date = dinnerStatusEl.querySelector('.dd-new-date').value;
+      if (!date) {
+        return flash(dinnerStatusEl, 'Pick a date first.', true);
+      }
+      if (date < dateString(new Date())) {
+        return flash(dinnerStatusEl, 'That date has passed.', true);
+      }
+      if (dinner.nights.indexOf(weekday(date)) === -1) {
+        return flash(dinnerStatusEl, 'That’s a ' + DAY_NAMES[weekday(date)] + ' — dinner is only on ' + nightsText() + '.', true);
+      }
+
+      var cards = dinnerCards();
+      var card = cards.filter(function (c) { return c.getAttribute('data-date') === date; })[0];
+      var existed = !!card;
+      if (!card) {
+        if (cards.length >= MAX_DINNER_DATES) {
+          return flash(dinnerStatusEl, 'You can change up to ' + MAX_DINNER_DATES + ' dates at a time.', true);
+        }
+        var later = cards.filter(function (c) { return c.getAttribute('data-date') > date; })[0];
+        var holder = document.createElement('div');
+        holder.innerHTML = dinnerDateHtml({ date: date, off: [] });
+        card = holder.firstChild;
+        dinnerStatusEl.querySelector('.dinner-list').insertBefore(card, later || null);
+      }
+      closeDinnerPanel();
+      card.classList.remove('just-added');
+      void card.offsetWidth; // restarts the highlight if it was already running
+      card.classList.add('just-added');
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      flash(dinnerStatusEl, existed
+        ? 'That date is already in the list — change it there.'
+        : 'Added ' + longDate(date) + '. Now tap the seatings guests shouldn’t book.');
+    }
+
+    dinnerStatusEl.addEventListener('click', function (e) {
+      var t = e.target.closest('button');
+      if (!t) return;
+      var card = t.closest('.dinner-date');
+      var cl = t.classList;
+
+      if (cl.contains('seat')) {
+        cl.toggle('off');
+      } else if (cl.contains('dd-all-off') || cl.contains('dd-all-on')) {
+        var off = cl.contains('dd-all-off');
+        each(card.querySelectorAll('.seat'), function (seat) { seat.classList.toggle('off', off); });
+      } else if (cl.contains('dd-open')) {
+        var panel = dinnerStatusEl.querySelector('.dd-panel');
+        panel.hidden = false;
+        panel.querySelector('.dd-new-date').focus();
+      } else if (cl.contains('dd-close')) {
+        closeDinnerPanel();
+      } else if (cl.contains('dd-add')) {
+        addDinnerDate();
+      }
+      refreshAll();
+    });
+
+    dinnerStatusEl.addEventListener('input', refreshAll);
+
+    dinnerStatusEl.addEventListener('change', refreshAll);
+
+    dinnerStatusEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.classList.contains('dd-new-date')) {
+        e.preventDefault();
+        addDinnerDate();
+        refreshAll();
+      }
+    });
+
     // A reminder if the page is closed with edits that aren't published yet.
     window.addEventListener('beforeunload', function (e) {
       if (isDirty() && !publishing) {
@@ -1240,8 +1535,9 @@
     // Publishing
     // ---------------------------------------------------------------------
 
-    function renderResults(results, eventsSkipped) {
+    function renderResults(results, notes) {
       var anyUpdated = results.some(function (r) { return r.status === 'updated'; });
+      var anyFailed = results.some(function (r) { return r.status === 'error'; });
 
       resultsEl.innerHTML =
         results.map(function (r) {
@@ -1253,12 +1549,12 @@
             escapeHtml(r.label) + '</span> &middot; ' + escapeHtml(r.detail) +
             '</div>';
         }).join('') +
-        (eventsSkipped
-          ? '<div class="note">Special events were left as they are, because the folder couldn\'t be read.</div>'
-          : '') +
+        notes.map(function (note) { return '<div class="note">' + escapeHtml(note) + '</div>'; }).join('') +
         (anyUpdated
           ? '<div class="note">Changes sent. The website will show them in about 2 minutes.</div>'
-          : '<div class="note">No changes were needed &mdash; the website already has everything above.</div>');
+          // After a ✗ the row above says what went wrong; "no changes needed" would contradict it.
+          : anyFailed ? ''
+            : '<div class="note">No changes were needed &mdash; the website already has everything above.</div>');
 
       publishing = false;
       button.textContent = 'Update Website';
@@ -1280,31 +1576,50 @@
     function loadStatus() {
       menusState = 'loading';
       eventsState = 'loading';
+      dinnerState = 'loading';
       updateButton();
       google.script.run.withSuccessHandler(renderStatus).withFailureHandler(menusFailed).getMenuStatus();
       google.script.run.withSuccessHandler(renderEventStatus).withFailureHandler(eventsFailed).getSpecialEventStatus();
+      google.script.run.withSuccessHandler(renderDinnerStatus).withFailureHandler(dinnerFailed).getDinnerStatus();
     }
 
-    function publishEvents(menuResults) {
-      if (eventsState !== 'ready') {
-        return renderResults(menuResults, true);
-      }
-      google.script.run
-        .withSuccessHandler(function (eventResults) {
-          renderResults(menuResults.concat(eventResults), false);
-        })
-        .withFailureHandler(showFailure)
-        .publishSpecialEvents(collectEventEntries());
+    /** Runs the publish steps one after another, collecting what each reports. */
+    function runSteps(steps, results, done) {
+      if (!steps.length) return done(results);
+      var runner = google.script.run
+        .withSuccessHandler(function (stepResults) { runSteps(steps.slice(1), results.concat(stepResults), done); })
+        .withFailureHandler(showFailure);
+      runner[steps[0].fn].apply(runner, steps[0].args);
     }
 
     button.addEventListener('click', function () {
       if (button.disabled) return;
       attempted = true;
       refreshAll();
-      var firstBad = eventStatusEl.querySelector('.event.has-error');
+      var firstBad = document.querySelector('.has-error');
       if (firstBad) {
         firstBad.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
+      }
+
+      // Read everything now, so edits made while it publishes can't mix in.
+      // A section that didn't load is left exactly as it is on the website.
+      var steps = [];
+      var notes = [];
+      if (menusState === 'ready') {
+        steps.push({ fn: 'publishMenus', args: [] });
+      }
+      if (eventsState === 'ready') {
+        steps.push({ fn: 'publishSpecialEvents', args: [collectEventEntries()] });
+      } else {
+        notes.push('Special events were left as they are, because the folder couldn’t be read.');
+      }
+      if (dinnerState !== 'ready') {
+        notes.push('Dinner seatings were left as they are, because they couldn’t be loaded.');
+      } else if (dinnerSnapshot() !== savedDinnerSnapshot) {
+        // Only when changed on this page, so one left open since this morning
+        // can't put back seatings switched off on another device today.
+        steps.push({ fn: 'publishDinnerSeatings', args: [collectDinnerChanges(), dinnerVersion] });
       }
 
       publishing = true;
@@ -1313,13 +1628,7 @@
       button.textContent = 'Publishing…';
       resultsEl.innerHTML = '';
 
-      if (menusState !== 'ready') {
-        return publishEvents([]);
-      }
-      google.script.run
-        .withSuccessHandler(publishEvents)
-        .withFailureHandler(showFailure)
-        .publishMenus();
+      runSteps(steps, [], function (results) { renderResults(results, notes); });
     });
 
     loadStatus();
