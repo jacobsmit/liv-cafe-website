@@ -97,5 +97,18 @@
         "price": 11
       }
     ]
+  },
+  {
+    "fileId": "11T3m7pKFVpeNrtPDKCRUSljPMoStoL2S",
+    "name": "New Year's Eve Dinner",
+    "date": "2026-12-31",
+    "file": "/events/event-4.pdf",
+    "seatings": [
+      "17:30",
+      "17:45",
+      "18:00",
+      "18:15",
+      "18:30"
+    ]
   }
 ]
