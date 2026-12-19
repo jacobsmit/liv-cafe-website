@@ -1,12 +1,9 @@
 [
   {
     "fileId": "1YpG6KT6CvpFhHVMa--a2P3nuW17F3nWB",
-    "name": "Holiday Surf & Turf, December 20th",
+    "name": "Surf & Turf, December 20th-fully booked, waitlist only",
     "date": "2026-12-20",
-    "file": "/events/event-1.pdf",
-    "seatings": [
-      "18:30"
-    ]
+    "file": "/events/event-1.pdf"
   },
   {
     "fileId": "1bJ9USi488VBWdOMTdR0HK7S6YzmoaYGZ",
@@ -14,9 +11,6 @@
     "date": "2026-12-24",
     "file": "/events/event-2.pdf",
     "seatings": [
-      "16:50",
-      "17:10",
-      "17:20",
       "17:30",
       "17:40",
       "17:45",
