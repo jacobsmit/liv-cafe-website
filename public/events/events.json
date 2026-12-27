@@ -1,89 +1,12 @@
 [
   {
-    "fileId": "1bJ9USi488VBWdOMTdR0HK7S6YzmoaYGZ",
-    "name": "Christmas Eve Takeout Dinner",
-    "date": "2026-12-24",
-    "file": "/events/event-1.pdf",
-    "seatings": [
-      "17:40",
-      "17:45",
-      "17:50",
-      "18:00",
-      "18:10",
-      "18:15"
-    ],
-    "takeout": true,
-    "menu": [
-      {
-        "name": "Roasted Turkey",
-        "price": 54
-      },
-      {
-        "name": "Grilled Portobello Mushroom & Mediterranean Vegetable Tower (veg)",
-        "price": 39
-      },
-      {
-        "name": "Dark Chocolate Caramel Tart",
-        "price": 9
-      },
-      {
-        "name": "Eggnog Basque Cheesecake (gf)",
-        "price": 11
-      },
-      {
-        "name": "Chestnut Mont Blanc (contains almonds)",
-        "price": 11
-      }
-    ]
-  },
-  {
-    "fileId": "1HXYsBfI2s179XZ6eVb_Z9jGMUhsHkXnA",
-    "name": "Christmas Day Takeout Dinner-hours extended",
-    "date": "2026-12-25",
-    "file": "/events/event-2.pdf",
-    "seatings": [
-      "13:30",
-      "13:40",
-      "13:50",
-      "14:00",
-      "14:10",
-      "14:15",
-      "18:20",
-      "18:30"
-    ],
-    "takeout": true,
-    "menu": [
-      {
-        "name": "Roasted Turkey",
-        "price": 54
-      },
-      {
-        "name": "Grilled Portobello Mushroom & Mediterranean Vegetable Tower (veg)",
-        "price": 39
-      },
-      {
-        "name": "Dark Chocolate Caramel Tart",
-        "price": 9
-      },
-      {
-        "name": "Eggnog Basque Cheesecake (gf)",
-        "price": 11
-      },
-      {
-        "name": "Chestnut Mont Blanc (contains almonds)",
-        "price": 11
-      }
-    ]
-  },
-  {
     "fileId": "1sVDC0_Xfdx60BxVzVpz_0tq6mDqMukSC",
     "name": "New Year's Eve Dinner",
     "date": "2026-12-31",
-    "file": "/events/event-3.pdf",
+    "file": "/events/event-1.pdf",
     "seatings": [
       "17:30",
       "17:45",
-      "18:00",
       "18:15",
       "18:30"
     ]
