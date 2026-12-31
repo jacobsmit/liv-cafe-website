@@ -1,12 +1,8 @@
 [
   {
     "fileId": "1sVDC0_Xfdx60BxVzVpz_0tq6mDqMukSC",
-    "name": "New Year's Eve Dinner",
+    "name": "NYE Dinner-Fully booked. Wait list only",
     "date": "2026-12-31",
-    "file": "/events/event-1.pdf",
-    "seatings": [
-      "17:30",
-      "17:45"
-    ]
+    "file": "/events/event-1.pdf"
   }
 ]
